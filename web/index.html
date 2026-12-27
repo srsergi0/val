@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Val: un personaje que habla con tu voz</title>
+<meta name="description" content="Prueba a Val en tu navegador: un personaje animado que mueve los labios con cualquier voz, en tiempo real.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23e65c2a' d='M2 6h12v9H2z'/><path fill='%23fbbc9f' d='M5 8h9v7H5z'/><path fill='%232a9180' d='M2 6a6 5 0 0 1 12 0z'/><path fill='%231d7667' d='M1 5h14v3H1z'/></svg>">
+<style>
+:root{color-scheme:light;--ink:#162d60;--blue:#1f3f7c;--wall:#fff8ec;--sand:#efd0a8;--green:#1d7667;--orange:#b8431b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:17px/1.5 ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:40px 24px 64px;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:32px 56px;align-items:start}
+.call{position:sticky;top:24px}
+canvas{display:block;width:100%;aspect-ratio:9/16;border-radius:28px;background:var(--sand)}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-size:19px;margin:32px 0 10px}
+p{margin:0 0 14px;max-width:60ch}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button,.file{font:inherit;font-size:16px;color:var(--ink);background:#fff;border:2px solid transparent;border-radius:12px;padding:8px 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center}
+button:hover,.file:hover{border-color:var(--sand)}
+button:active{background:var(--sand)}
+button:focus-visible,.file:focus-within,a:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+button[aria-pressed=true]{background:var(--blue);color:#fff}
+.main{background:var(--green);color:#fff;font-weight:600}.main:hover{border-color:var(--ink)}.main:active{background:var(--ink)}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+#pause{margin-top:12px}
+#say{min-height:1.5em;margin:12px 0 0}
+#say.bad{color:var(--orange);font-weight:600}
+pre{background:var(--ink);color:#fff;border-radius:12px;padding:14px 16px;margin:0 0 14px;font:14px/1.5 ui-monospace,Consolas,monospace;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+a{color:var(--blue)}
+@media(max-width:760px){main{grid-template-columns:1fr;padding:20px 16px 48px}.call{top:0;z-index:1;background:var(--wall);padding:8px 0;display:flex;gap:12px;align-items:end}canvas{width:auto;height:min(300px,42vh);border-radius:18px}}
+</style></head><body><main>
+<div class="call"><canvas id="screen" width="360" height="640" role="img" aria-label="Val, un personaje pelirrojo con gorro verde, en una videollamada"></canvas>
+<button id="pause" aria-pressed="false">Pausar</button></div>
+<div>
+<h1>Val habla con la voz que le des</h1>
+<p>Es un personaje animado para videollamadas. Escucha una voz, reconoce cada sonido y mueve los labios, la cabeza y las manos en tiempo real. Lo que ves se dibuja ahora mismo en tu navegador.</p>
+<h2>Dale una voz</h2>
+<div class="row"><button class="main" id="mic" aria-pressed="false">Hablar con mi micrófono</button><button id="sample">Oír una frase</button>
+<label class="file">Elegir un audio<input type="file" id="file" accept="audio/*"></label></div>
+<p id="say" role="status">Cargando a Val…</p>
+<p>Tu voz no sale de tu equipo: esta página no la guarda ni la envía.</p>
+<h2>Pídele una cara</h2><div class="row" id="faces"></div>
+<h2>Pídele un gesto</h2><div class="row" id="poses"></div>
+<h2>Ponla en situación</h2><div class="row"><button id="waiting" aria-pressed="false">Buscando una respuesta</button><button id="leaving" aria-pressed="false">Despidiéndose</button></div>
+<h2>Conéctala a tu aplicación</h2>
+<p>Val es un programa aparte. Tu aplicación lo abre, le escribe líneas como esta y recibe las imágenes:</p>
+<pre id="line">{"face":"alegre"}</pre>
+<p><a href="https://github.com/srsergi0/val">Código e instrucciones en GitHub</a></p>
+</div></main>
+<script src="wasm_exec.js"></script>
+<script>
+const $=id=>document.getElementById(id),RATE=16000,FRAME=960,AHEAD=1700
+const FACES={alegre:'Alegre',sorprendido:'Sorprendida',pensando:'Pensando',guino:'Guiño',picara:'Pícara',emocionado:'Emocionada',confundido:'Confundida',enojada:'Enojada',triste:'Triste',preocupada:'Preocupada',asustada:'Asustada',avergonzada:'Avergonzada',enamorada:'Enamorada',orgullosa:'Orgullosa',aburrido:'Aburrida',atento:'Atenta',dormida:'Dormida',neutral:'Tranquila'}
+const POSES={saluda:'Saludar',explica:'Explicar',explica2:'Señalarse',relajada:'Mano en la cadera',pensativa:'Mano en el mentón',encoge:'Encogerse de hombros',susto:'Asustarse',celebra:'Celebrar',cruzados:'Cruzar el brazo'}
+let ready=false,audio,stop=()=>{}
+const say=(text,bad)=>{$('say').textContent=text;$('say').classList.toggle('bad',!!bad)}
+
+function tell(m){
+  if(!ready)return
+  const line=JSON.stringify(m),wrong=valTell(line)
+  if(wrong)say('Val no entendió el mensaje: '+wrong,true)
+  if(!m.voice||m.voice.length>40)$('line').textContent=m.voice?`{"voice":"${m.voice.slice(0,48)}…"}`:line
+}
+// The voice goes as 16-bit samples in base64: what plays now and a little of what follows.
+function voice(samples,at){
+  const piece=samples.subarray(at,at+FRAME+AHEAD),bytes=new Uint8Array(piece.length*2),view=new DataView(bytes.buffer)
+  piece.forEach((v,i)=>view.setInt16(2*i,Math.max(-1,Math.min(1,v))*32767,true))
+  tell({voice:btoa(String.fromCharCode(...bytes))})
+}
+async function sound(){audio??=new AudioContext();await audio.resume();return audio}
+
+// play makes Val say a recording while it is heard.
+async function play(load){
+  stop()
+  try{
+    const ctx=await sound(),buffer=await load(ctx)
+    const off=new OfflineAudioContext(1,Math.ceil(buffer.duration*RATE),RATE),from=off.createBufferSource()
+    from.buffer=buffer;from.connect(off.destination);from.start()
+    const samples=(await off.startRendering()).getChannelData(0)
+    stop() // another one may have started meanwhile
+    const source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination)
+    const start=ctx.currentTime+.05;source.start(start)
+    let sent=0
+    const timer=setInterval(()=>{
+      const now=(ctx.currentTime-start)*RATE
+      if(now<sent)return
+      sent=Math.max(sent,Math.floor(now/FRAME)*FRAME);voice(samples,sent);sent+=FRAME
+      if(sent>samples.length+FRAME)stop()
+    },15)
+    stop=()=>{clearInterval(timer);source.stop();say('');stop=()=>{}}
+    say('Val está hablando.')
+  }catch(e){say('No se pudo leer ese audio. Prueba con un archivo MP3, WAV u OGG.',true)}
+}
+
+const worklet=`registerProcessor('mic',class extends AudioWorkletProcessor{process([input]){if(input[0])this.port.postMessage(input[0].slice());return true}})`
+let loaded
+async function listen(){
+  stop()
+  let stream
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+  catch(e){return say('Permite el micrófono en tu navegador para hablar por Val.',true)}
+  const ctx=await sound()
+  await(loaded??=ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([worklet],{type:'text/javascript'}))))
+  stop()
+  const from=ctx.createMediaStreamSource(stream),node=new AudioWorkletNode(ctx,'mic'),step=ctx.sampleRate/RATE
+  let heard=[],sum=0,count=0,at=0
+  node.port.onmessage=({data})=>{
+    for(const v of data){ // to 16 kHz, averaging
+      sum+=v;count++;at++
+      if(at>=step){heard.push(sum/count);sum=count=0;at-=step}
+    }
+    // The lips need to know what follows, so they go a tenth of a second behind.
+    for(;heard.length>=FRAME+AHEAD;heard=heard.slice(FRAME))voice(Float32Array.from(heard),0)
+  }
+  from.connect(node);node.connect(ctx.destination) // it is silent: only so that it runs
+  $('mic').setAttribute('aria-pressed',true);$('mic').textContent='Dejar de hablar'
+  say('Te escucha. Di algo y Val lo dirá contigo.')
+  stop=()=>{node.port.onmessage=null;from.disconnect();node.disconnect();stream.getTracks().forEach(t=>t.stop());tell({voice:''});$('mic').setAttribute('aria-pressed',false);$('mic').textContent='Hablar con mi micrófono';say('');stop=()=>{}}
+}
+
+$('mic').onclick=()=>$('mic').getAttribute('aria-pressed')==='true'?stop():listen()
+$('sample').onclick=()=>play(async ctx=>{
+  const r=await fetch('frase.pcm');if(!r.ok)throw Error(r.status)
+  const pcm=new Int16Array(await r.arrayBuffer()),b=ctx.createBuffer(1,pcm.length,RATE)
+  b.getChannelData(0).set(Float32Array.from(pcm,v=>v/32768));return b})
+$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)play(async ctx=>ctx.decodeAudioData(await f.arrayBuffer()))}
+for(const[id,key,names]of[['faces','face',FACES],['poses','pose',POSES]])for(const name in names){
+  const b=document.createElement('button');b.textContent=names[name];b.onclick=()=>tell({[key]:name});$(id).append(b)}
+for(const id of['waiting','leaving'])$(id).onclick=()=>{const on=$(id).getAttribute('aria-pressed')!=='true';$(id).setAttribute('aria-pressed',on);tell({[id]:on})}
+let paused=false
+$('pause').onclick=()=>{paused=!paused;$('pause').setAttribute('aria-pressed',paused);$('pause').textContent=paused?'Continuar':'Pausar'}
+
+const g=$('screen').getContext('2d'),picture=g.createImageData(360,640),pixels=new Uint8Array(picture.data.buffer)
+let last=0
+function draw(now){
+  if(now-last>=1000/24-2&&!paused){last=now
+    const wrong=valDraw(pixels);if(wrong)return say('Val se ha detenido: '+wrong,true)
+    g.putImageData(picture,0,0)}
+  requestAnimationFrame(draw)
+}
+window.valReady=()=>{ready=true;say('');requestAnimationFrame(draw)}
+const go=new Go()
+fetch('val.wasm').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>WebAssembly.instantiate(b,go.importObject)).then(r=>go.run(r.instance)).catch(()=>say('No se pudo cargar a Val. Recarga la página.',true))
+</script></body></html>

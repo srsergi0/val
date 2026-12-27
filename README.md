@@ -3,6 +3,8 @@
 Un personaje animado que habla. Recibe la voz de una llamada y dibuja en tiempo real a quien la dice: mueve los labios
 con cada sonido, gesticula, cambia de cara y sostiene el teléfono como en una selfie.
 
+**[Pruébala en tu navegador](https://srsergi0.github.io/val/)**, con tu micrófono o con cualquier audio.
+
 Es un programa aparte: no sabe nada de llamadas ni necesita otras bibliotecas. Cualquier aplicación que pueda abrir un
 programa y leer su salida puede usarlo.
 
@@ -72,6 +74,8 @@ val run | ffplay -f rawvideo -pixel_format yuv420p -video_size 360x640 -framerat
   su contorno con un color, de atrás hacia delante.
 - `avatar.go` y `avatar_val.json`: poses, muelles y el motor plano de los personajes propios.
 - `mouth.go` y `avatar_lips.json`: una red pequeña, entrenada con voces sintéticas en español, reconoce cada sonido.
-- `avatar_custom.go` y `creator.html`: el creador de personajes.
+- `avatar_custom.go`, `creator.go` y `creator.html`: el creador de personajes.
+- `web/` y `main_js.go`: la página de prueba, con el mismo motor compilado a WebAssembly. `sh web/build.sh site` la deja
+  en `site/`; hay que abrirla desde un servidor web.
 
 Licencia MIT.

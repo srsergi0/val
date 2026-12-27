@@ -2,3 +2,5 @@
 *.json text eol=lf
 *.html text eol=lf
 *.pcm binary
+*.sh text eol=lf
+*.yml text eol=lf
