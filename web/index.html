@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Val: un personaje que habla con tu voz</title>
-<meta name="description" content="Prueba a Val en tu navegador: un personaje animado que mueve los labios con cualquier voz, en tiempo real.">
+<title>Val, Cora, Noa y Sumi: personajes que hablan con tu voz</title>
+<meta name="description" content="Pruébalas en tu navegador: personajes animados que mueven los labios con cualquier voz, en tiempo real.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23e65c2a' d='M2 6h12v9H2z'/><path fill='%23fbbc9f' d='M5 8h9v7H5z'/><path fill='%232a9180' d='M2 6a6 5 0 0 1 12 0z'/><path fill='%231d7667' d='M1 5h14v3H1z'/></svg>">
 <style>
 :root{color-scheme:light;--ink:#162d60;--blue:#1f3f7c;--wall:#fff8ec;--sand:#efd0a8;--green:#1d7667;--orange:#b8431b}
@@ -28,21 +28,23 @@ pre{background:var(--ink);color:#fff;border-radius:12px;padding:14px 16px;margin
 a{color:var(--blue)}
 @media(max-width:760px){main{grid-template-columns:1fr;padding:20px 16px 48px}.call{top:0;z-index:1;background:var(--wall);padding:8px 0;display:flex;gap:12px;align-items:end}canvas{width:auto;height:min(300px,42vh);border-radius:18px}}
 </style></head><body><main>
-<div class="call"><canvas id="screen" width="360" height="640" role="img" aria-label="Val, un personaje pelirrojo con gorro verde, en una videollamada"></canvas>
+<div class="call"><canvas id="screen" width="360" height="640" role="img" aria-label="El personaje elegido, en una videollamada"></canvas>
 <button id="pause" aria-pressed="false">Pausar</button></div>
 <div>
-<h1>Val habla con la voz que le des</h1>
-<p>Es un personaje animado para videollamadas. Escucha una voz, reconoce cada sonido y mueve los labios, la cabeza y las manos en tiempo real. Lo que ves se dibuja ahora mismo en tu navegador.</p>
+<h1>Val, Cora, Noa y Sumi hablan con la voz que les des</h1>
+<div class="row" id="who"></div>
+<p id="about"></p>
+<p>Son personajes animados para videollamadas. Cada una escucha una voz, reconoce cada sonido y mueve los labios, la cabeza y las manos en tiempo real. Lo que ves se dibuja ahora mismo en tu navegador.</p>
 <h2>Dale una voz</h2>
 <div class="row"><button class="main" id="mic" aria-pressed="false">Hablar con mi micrófono</button><button id="sample">Oír una frase</button>
 <label class="file">Elegir un audio<input type="file" id="file" accept="audio/*"></label></div>
-<p id="say" role="status">Cargando a Val…</p>
+<p id="say" role="status">Cargando…</p>
 <p>Tu voz no sale de tu equipo: esta página no la guarda ni la envía.</p>
 <h2>Pídele una cara</h2><div class="row" id="faces"></div>
 <h2>Pídele un gesto</h2><div class="row" id="poses"></div>
 <h2>Ponla en situación</h2><div class="row"><button id="waiting" aria-pressed="false">Buscando una respuesta</button><button id="leaving" aria-pressed="false">Despidiéndose</button></div>
 <h2>Conéctala a tu aplicación</h2>
-<p>Val es un programa aparte. Tu aplicación lo abre, le escribe líneas como esta y recibe las imágenes:</p>
+<p>Es un programa aparte. Tu aplicación lo abre, le escribe líneas como esta y recibe las imágenes:</p>
 <pre id="line">{"face":"alegre"}</pre>
 <p><a href="https://github.com/srsergi0/val">Código e instrucciones en GitHub</a></p>
 </div></main>
@@ -51,13 +53,14 @@ a{color:var(--blue)}
 const $=id=>document.getElementById(id),RATE=16000,FRAME=960,AHEAD=1700
 const FACES={alegre:'Alegre',sorprendido:'Sorprendida',pensando:'Pensando',guino:'Guiño',picara:'Pícara',emocionado:'Emocionada',confundido:'Confundida',enojada:'Enojada',triste:'Triste',preocupada:'Preocupada',asustada:'Asustada',avergonzada:'Avergonzada',enamorada:'Enamorada',orgullosa:'Orgullosa',aburrido:'Aburrida',atento:'Atenta',dormida:'Dormida',neutral:'Tranquila'}
 const POSES={saluda:'Saludar',explica:'Explicar',explica2:'Señalarse',relajada:'Mano en la cadera',pensativa:'Mano en el mentón',encoge:'Encogerse de hombros',susto:'Asustarse',celebra:'Celebrar',cruzados:'Cruzar el brazo'}
-let ready=false,audio,stop=()=>{}
+const WHO={val:['Val','Curiosa y despierta. Gorro de lana y casa acogedora.'],cora:['Cora','Tranquila e irónica. Su pelo es un globo de diálogo.'],noa:['Noa','25 años, pícara y sin prisa. Como salida de la primera PlayStation.'],sumi:['Sumi','25 años, seria y de pocas palabras. Pintada con tinta: la pared cambia con lo que siente.']}
+let name='Val',ready=false,audio,stop=()=>{}
 const say=(text,bad)=>{$('say').textContent=text;$('say').classList.toggle('bad',!!bad)}
 
 function tell(m){
   if(!ready)return
   const line=JSON.stringify(m),wrong=valTell(line)
-  if(wrong)say('Val no entendió el mensaje: '+wrong,true)
+  if(wrong)say(name+' no entendió el mensaje: '+wrong,true)
   if(!m.voice||m.voice.length>40)$('line').textContent=m.voice?`{"voice":"${m.voice.slice(0,48)}…"}`:line
 }
 // The voice goes as 16-bit samples in base64: what plays now and a little of what follows.
@@ -87,7 +90,7 @@ async function play(load){
       if(sent>samples.length+FRAME)stop()
     },15)
     stop=()=>{clearInterval(timer);source.stop();say('');stop=()=>{}}
-    say('Val está hablando.')
+    say(name+' está hablando.')
   }catch(e){say('No se pudo leer ese audio. Prueba con un archivo MP3, WAV u OGG.',true)}
 }
 
@@ -97,7 +100,7 @@ async function listen(){
   stop()
   let stream
   try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
-  catch(e){return say('Permite el micrófono en tu navegador para hablar por Val.',true)}
+  catch(e){return say('Permite el micrófono en tu navegador para que hable con tu voz.',true)}
   const ctx=await sound()
   await(loaded??=ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([worklet],{type:'text/javascript'}))))
   stop()
@@ -113,7 +116,7 @@ async function listen(){
   }
   from.connect(node);node.connect(ctx.destination) // it is silent: only so that it runs
   $('mic').setAttribute('aria-pressed',true);$('mic').textContent='Dejar de hablar'
-  say('Te escucha. Di algo y Val lo dirá contigo.')
+  say('Te escucha. Di algo y '+name+' lo dirá contigo.')
   stop=()=>{node.port.onmessage=null;from.disconnect();node.disconnect();stream.getTracks().forEach(t=>t.stop());tell({voice:''});$('mic').setAttribute('aria-pressed',false);$('mic').textContent='Hablar con mi micrófono';say('');stop=()=>{}}
 }
 
@@ -126,6 +129,14 @@ $('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)play(asy
 for(const[id,key,names]of[['faces','face',FACES],['poses','pose',POSES]])for(const name in names){
   const b=document.createElement('button');b.textContent=names[name];b.onclick=()=>tell({[key]:name});$(id).append(b)}
 for(const id of['waiting','leaving'])$(id).onclick=()=>{const on=$(id).getAttribute('aria-pressed')!=='true';$(id).setAttribute('aria-pressed',on);tell({[id]:on})}
+function pick(who){
+  const wrong=valPick(who);if(wrong)return say(wrong,true)
+  name=WHO[who][0];$('about').textContent=WHO[who][1]
+  for(const b of $('who').children)b.setAttribute('aria-pressed',b.dataset.who===who)
+  for(const id of['waiting','leaving'])$(id).setAttribute('aria-pressed',false)
+  history.replaceState(null,'','#'+who)
+}
+for(const who in WHO){const b=document.createElement('button');b.textContent=WHO[who][0];b.dataset.who=who;b.onclick=()=>{if(ready)pick(who)};$('who').append(b)}
 let paused=false
 $('pause').onclick=()=>{paused=!paused;$('pause').setAttribute('aria-pressed',paused);$('pause').textContent=paused?'Continuar':'Pausar'}
 
@@ -133,11 +144,11 @@ const g=$('screen').getContext('2d'),picture=g.createImageData(360,640),pixels=n
 let last=0
 function draw(now){
   if(now-last>=1000/24-2&&!paused){last=now
-    const wrong=valDraw(pixels);if(wrong)return say('Val se ha detenido: '+wrong,true)
+    const wrong=valDraw(pixels);if(wrong)return say(name+' se ha detenido: '+wrong,true)
     g.putImageData(picture,0,0)}
   requestAnimationFrame(draw)
 }
-window.valReady=()=>{ready=true;say('');requestAnimationFrame(draw)}
+window.valReady=()=>{ready=true;say('');pick(WHO[location.hash.slice(1)]?location.hash.slice(1):'val');requestAnimationFrame(draw)}
 const go=new Go()
-fetch('val.wasm').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>WebAssembly.instantiate(b,go.importObject)).then(r=>go.run(r.instance)).catch(()=>say('No se pudo cargar a Val. Recarga la página.',true))
+fetch('val.wasm').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>WebAssembly.instantiate(b,go.importObject)).then(r=>go.run(r.instance)).catch(()=>say('No se pudo cargar. Recarga la página.',true))
 </script></body></html>

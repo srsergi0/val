@@ -1,8 +1,10 @@
 package main
 
 import (
+	"cmp"
 	"math"
 	"math/rand/v2"
+	"slices"
 )
 
 // Val in three dimensions. The face is still the drawing of avatar_val.json, painted over a solid head, and the springs
@@ -13,7 +15,6 @@ const (
 	arm3D     = 265.0  // upper arm, and forearm
 	shoulder  = 116.0  // from the middle of the body
 	distance  = 1300.0 // of the camera: the nearer, the more perspective
-	zoom      = .32    // nearer than the other characters: it is a selfie
 	middleX   = 452.0
 	shoulderY = 1092.0
 )
@@ -21,18 +22,6 @@ const (
 var (
 	neckAt = vec{450, 920, -10}
 	hipAt  = vec{middleX, 1395, 0}
-
-	// Solid colours. What goes behind or on a side is darker, which is all the shading there is.
-	skinTint, skinSide  = rgb(0xfcbc9e), rgb(0xf5a88b)
-	neckTint, noseTint  = rgb(0xe99a80), rgb(0xee8377)
-	handTint, handLine  = rgb(0xf9b498), rgb(0xe08f75)
-	hairTint, hairSide  = rgb(0xe65c2a), rgb(0xd65222)
-	hairBack            = rgb(0xb8431b)
-	blueTint, blueLine  = rgb(0x1f3f7c), rgb(0x162d60)
-	blueNear, blueInner = rgb(0x264a8d), rgb(0x12244d)
-	hatTint, hatBand    = rgb(0x2a9180), rgb(0x1d7667)
-	hatRib              = rgb(0x17604f)
-	goldTint, goldLine  = rgb(0xdc9826), rgb(0xb87b22)
 )
 
 // handShape: how open the fingers are, in degrees, and the thumb, from 0 (folded) to 1.
@@ -66,7 +55,7 @@ var (
 	armOnHip    = armPose{wrist: vec{12, 292, 62}, elbow: vec{1, .1, -.25}, hand: vec{-.75, .6, .3}, palm: vec{-.3, .1, -1}, shape: "fold"}
 	armAcross   = armPose{wrist: vec{-150, 226, 178}, elbow: vec{.8, .6, -.1}, hand: vec{-1, .06, .02}, palm: vec{0, .1, -1}, shape: "relax"}
 	armOver     = armPose{wrist: vec{-172, 180, 236}, elbow: vec{.8, .6, -.1}, hand: vec{-1, .12, -.12}, palm: vec{0, .1, -1}, shape: "fold"}
-	armExplains = armPose{wrist: vec{62, 165, 236}, elbow: vec{.6, .8, -.4}, hand: vec{.9, .05, .42}, palm: vec{.1, -.85, .5}, shape: "open"} // low, palm up
+	armExplains = armPose{wrist: vec{66, 150, 225}, elbow: vec{-.1, 1, -.3}, hand: vec{.7, .1, .6}, palm: vec{-.1, -.85, .4}, shape: "open"} // low, palm up
 	armClasped  = armPose{wrist: vec{-52, 290, 205}, elbow: vec{1, .2, -.2}, hand: vec{-.9, .5, .1}, palm: vec{0, .1, -1}, shape: "fold"}
 )
 
@@ -78,18 +67,18 @@ var phoneAt = vec{101, 1322, 650}
 var bodyPoses = map[string]bodyPose{
 	"cruzados":   {arm: armAcross.moved(vec{44, -16, -24}), pitch: -3, step: -40},
 	"escucha":    {arm: armAcross, yaw: -7, look: 5, bowed: 2, pitch: 11, step: 110},
-	"pensativa":  {arm: armPose{wrist: vec{-46, -96, 328}, elbow: vec{.35, 1, 0}, hand: vec{-.35, -.9, -.05}, palm: vec{-.5, .1, -1}, shape: "point", near: true}, yaw: -5, look: 11, bowed: -5, pitch: -7, step: -120},
+	"pensativa":  {arm: armPose{wrist: vec{-46, -44, 328}, elbow: vec{.35, 1, 0}, hand: vec{-.35, -.9, -.05}, palm: vec{-.5, .1, -1}, shape: "point", near: true}, yaw: -5, look: 11, bowed: -5, pitch: -7, step: -120},
 	"relajada":   {arm: armOnHip, yaw: -9, look: 6, pitch: -4, step: -30},
 	"apatica":    {arm: armHanging, look: -6, bowed: 9, pitch: 7, step: -150},
 	"expectante": {arm: armClasped, pitch: 8, step: 90},
 	"explica":    {arm: armExplains, yaw: 7, look: -4, pitch: 7, step: 80},
-	"explica2": {arm: armPose{wrist: vec{-62, 128, 262}, elbow: vec{.8, .7, -.1}, hand: vec{-.85, -.5, -.05}, palm: vec{0, .1, -1}, shape: "relax"}, // on the chest
+	"explica2": {arm: armPose{wrist: vec{-62, 128, 262}, elbow: vec{.8, .7, -.1}, hand: vec{-.95, -.3, -.05}, palm: vec{0, .1, -1}, shape: "relax"}, // on the chest
 		yaw: -7, look: 4, pitch: 7, step: 60},
 	"ambas":   {arm: armExplains.moved(vec{0, 10, 0}), pitch: 3, step: 130},
 	"saluda":  {arm: armPose{wrist: vec{222, -40, 170}, elbow: vec{.6, 1, -.2}, hand: vec{.15, -1, .1}, palm: vec{-.1, 0, 1}, shape: "open"}, yaw: 5, look: -3, pitch: 4, step: 60},
-	"encoge":  {arm: armPose{wrist: vec{190, 75, 165}, elbow: vec{.1, 1, -.3}, hand: vec{.95, -.35, .3}, palm: vec{.2, -.8, .6}, shape: "open", lift: 34}, bowed: 4, pitch: -5, step: -60},
+	"encoge":  {arm: armPose{wrist: vec{150, 75, 180}, elbow: vec{.1, 1, -.3}, hand: vec{.95, -.35, .3}, palm: vec{.2, -.8, .6}, shape: "open", lift: 34}, bowed: 4, pitch: -5, step: -60},
 	"susto":   {arm: armPose{wrist: vec{104, 30, 300}, elbow: vec{.5, 1, 0}, hand: vec{.12, -1, .05}, palm: vec{-.1, 0, 1}, shape: "open", lift: 16, near: true}, bowed: -4, pitch: -13, step: -260},
-	"celebra": {arm: armPose{wrist: vec{290, -140, 120}, elbow: vec{.7, 1, -.1}, hand: vec{.2, -1, .1}, palm: vec{-.2, 0, 1}, shape: "open", lift: 14}, bowed: -5, pitch: 5, step: 170},
+	"celebra": {arm: armPose{wrist: vec{222, -110, 150}, elbow: vec{.7, 1, -.1}, hand: vec{.2, -1, .1}, palm: vec{-.2, 0, 1}, shape: "open", lift: 14}, bowed: -5, pitch: 5, step: 170},
 }
 
 // faceSteps is how each feeling leans the body and brings it to the camera or takes it away: curiosity, mischief and anger
@@ -148,6 +137,7 @@ type arm struct {
 }
 
 type avatar3D struct {
+	*look
 	painter
 	face bool // painting the face over the head
 
@@ -204,17 +194,17 @@ const (
 
 const headX, headY, headZ, headTall = 541.0, 582.0, 5.0, 326.0
 
-func headSize(y float64) (wide, deep float64) {
+func (l *look) headSize(y float64) (wide, deep float64) {
 	t := max(-1, min(1, (y-headY)/headTall))
-	w := rounded(t, 5) * (1 - .035*max(0, t))
-	return 296 * w, 236 * rounded(t, 6)
+	w := rounded(t, l.boxy[0]) * (1 - l.jaw*max(0, t))
+	return l.headWide * w, 236 * rounded(t, l.boxy[1])
 }
 
 // onHead puts a point of the drawn face on the front of the head.
-func onHead(x, y float64) vec {
-	wide, deep := headSize(max(headY-headTall*.94, min(headY+headTall*.94, y)))
+func (l *look) onHead(x, y float64) vec {
+	wide, deep := l.headSize(max(headY-headTall*.94, min(headY+headTall*.94, y)))
 	x = max(-.97, min(.97, (x-headX)/wide))
-	return vec{headX + x*wide, y, headZ + deep*rounded(x, 4.5)}
+	return vec{headX + x*wide, y, headZ + deep*rounded(x, l.boxy[2])}
 }
 
 // The woollen hat follows the shape of the hair, a little bigger, so it wraps the head from any side.
@@ -239,17 +229,16 @@ func hatAt(degrees, y, thick, tight float64) vec {
 	return vec{506 + x + (y-300)*-.02 - 50*fall*fall, y, z - 6 - 30*fall*fall}
 }
 
-func newAvatar3D(a *avatar) *avatar3D {
+func newAvatar3D(a *avatar, l *look) *avatar3D {
 	for i := range a.loops { // the head holds a direction for each phrase, hardly nodding
 		if l := &a.loops[i]; l.bone == "head" && l.pose == "talk" {
 			l.amount *= .4
 		}
 	}
-	const left, top = 38, 116
-	s := &avatar3D{pose: a.body.to.name, head: turned(0, 0, 0, neckAt)}
+	s := &avatar3D{look: l, pose: a.body.to.name, head: turned(0, 0, 0, neckAt)}
 	s.painter = painter{frame: a.frame, brush: a.brush, project: func(v vec) vec {
 		k := distance / max(200, distance-v[2])
-		return vec{left + s.pan + .3*s.sway[0] + zoom*(515+(v[0]-515)*k), top + .3*s.sway[1] + zoom*(800+(v[1]-800)*k), k}
+		return vec{202.8 + s.pan + .3*s.sway[0] + s.zoom*(v[0]-515)*k, 372 + .3*s.sway[1] + s.zoom*(v[1]-800)*k, k}
 	}}
 	s.arms = [2]arm{{side: 1, delay: .02}, {side: -1, delay: .08}}
 	s.arms[0].now = bodyPoses[s.pose].arm.numbers()
@@ -285,15 +274,15 @@ func newAvatar3D(a *avatar) *avatar3D {
 	var rows [][3]float64
 	for i := range 2*skullRows + 1 {
 		cos := math.Cos(math.Pi * float64(i) / (2 * skullRows))
-		y := headY - headTall*math.Copysign(math.Pow(math.Abs(cos), .4), cos)
-		wide, deep := headSize(y)
+		y := headY - headTall*math.Copysign(math.Pow(math.Abs(cos), 2/l.boxy[0]), cos)
+		wide, deep := l.headSize(y)
 		rows = append(rows, [3]float64{y, wide, deep})
 	}
-	s.skull = tower(skullSides, headX, headZ, 4.5, rows...)
-	s.nose = oval(vec{561, 672, 0}, vec{38, 52, 34})
+	s.skull = tower(skullSides, headX, headZ, l.boxy[2], rows...)
+	s.nose = oval(l.noseAt, l.nose)
 	for i, v := range s.nose.points { // a drop: narrow above
-		k := min(1, .3+.7*max(0, (v[1]-620)/52))
-		s.nose.points[i] = vec{561 + (v[0]-561)*k + (672-v[1])*.06, v[1], v[2]*k + onHead(561, 690)[2] + 8}
+		k := min(1, .3+.7*max(0, (v[1]-l.noseAt[1]+l.nose[1])/l.nose[1]))
+		s.nose.points[i] = vec{l.noseAt[0] + (v[0]-l.noseAt[0])*k + (l.noseAt[1]-v[1])*.06, v[1], v[2]*k + l.onHead(l.noseAt[0], l.noseAt[1]+18)[2] + 8}
 	}
 	s.ear = oval(vec{848, 541, -20}, vec{66, 71, 40})
 	s.dome = newSheet(16, hatSides+1, func(row, col int) vec {
@@ -311,19 +300,19 @@ func newAvatar3D(a *avatar) *avatar3D {
 	s.shade = newSheet(2, 25, func(row, col int) vec {
 		degrees := -120 + 240*float64(col)/24
 		rim, _ := hatFold(degrees)
-		return hairAt(degrees, rim-14+42*float64(row))
+		return l.hairAt(degrees, rim-14+42*float64(row))
 	})
 
 	s.neck = tower(12, 450, -10, 2, [][3]float64{{800, 72, 72}, {1000, 72, 72}}...)
-	s.collar = tower(20, 450, -10, 2.2, [][3]float64{{932, 98, 92}, {938, 104, 98}, {1006, 107, 101}, {1022, 100, 94}}...)
+	s.collar = tower(20, 450, -10, 2.2, l.collar...)
 	s.label = newSheet(2, 4, func(row, col int) vec {
 		x, z := around(20+float64(col)*7, 107, 101, 2.2)
 		return vec{450 + x, 952 + 56*float64(row), z - 8}
 	})
-	s.torso = tower(20, middleX, 0, 2.7, [][3]float64{{1000, 66, 50}, {1004, 96, 72}, {1012, 122, 84}, {1030, 142, 94}, {1060, 156, 101}, {1100, 161, 104}, {1290, 162, 106}, {1330, 158, 104}, {1348, 144, 96}}...)
+	s.torso = tower(20, middleX, 0, 2.7, l.torso...)
 	s.hem = tower(20, middleX, 0, 2.7, [][3]float64{{1326, 138, 91}, {1338, 147, 98}, {1382, 147, 98}, {1394, 138, 91}}...)
 	s.legs = tower(12, middleX, 0, 2.7, [][3]float64{{1340, 116, 84}, {1424, 116, 84}, {2300, 116, 84}}...)
-	s.hair.grow(s.head)
+	s.hair.grow(l, s.head)
 	return s
 }
 
@@ -465,12 +454,11 @@ func (s *avatar3D) advance(a *avatar, talking bool, level float64) {
 	s.head, _, _ = s.places(a, a.now["head"].v, a.now["body"].v)
 	first, last := math.Inf(1), math.Inf(-1)
 	for _, corner := range [8][3]float64{{-1, -1, -1}, {-1, -1, 1}, {-1, 1, -1}, {-1, 1, 1}, {1, -1, -1}, {1, -1, 1}, {1, 1, -1}, {1, 1, 1}} {
-		x := s.project(s.head.apply(vec{headX + 290*corner[0], headY + 180*corner[1], headZ + 150*corner[2]}))[0] - s.pan
+		x := s.project(s.head.apply(vec{headX + s.reach*corner[0], headY + 180*corner[1], headZ + 150*corner[2]}))[0] - s.pan
 		first, last = min(first, x), max(last, x)
 	}
 	wide := float64(a.Size[0])
-	left, right := max(0, 34-first), min(0, wide-16-last) // what it lacks on each side
-	approach(&s.pan, left+right, 12)
+	approach(&s.pan, max(34-first, min(0, wide-16-last)), 12)
 	if s.steps++; s.steps%2 == 0 {
 		s.hair.advance(s.head)
 	}
@@ -517,32 +505,36 @@ func (s *avatar3D) draw(a *avatar) {
 
 	s.hair.place(onHead)
 	still := placing{x: vec{1}, y: vec{0, 1}, z: vec{0, 0, 1}}
-	hair, last := s.hair.cloth, len(hairRows)-1
+	hair, last := s.hair.cloth, len(s.hairRows)-1
 	s.see(hair, still, part{0, hairBehind, last, hairCols - 1}, false)
-	s.fill(hairSide, 0, 0)
+	s.fill(s.hairSide, 0, 0)
 	s.see(hair, still, part{}, true)
-	s.fill(hairBack, 0, 0)
+	s.fill(s.hairBack, 0, 0)
 
-	s.shape(s.legs, onHip, goldTint)
-	s.see(s.legs, onHip, part{0, 0, 1, 12}, false)
-	s.fill(goldLine, 0, 0)
-	s.shape(s.hem, onBody, blueLine)
-	s.shape(s.torso, onBody, blueTint)
+	if s.dressed {
+		s.shape(s.legs, onHip, s.goldTint)
+		s.see(s.legs, onHip, part{0, 0, 1, 12}, false)
+		s.fill(s.goldLine, 0, 0)
+		s.shape(s.hem, onBody, s.clothLine)
+	}
+	s.shape(s.torso, onBody, s.clothTint)
 	s.see(s.collar, onBody, part{}, true)
-	s.fill(blueInner, 0, 0)
-	s.shape(s.neck, onBody, neckTint)
-	s.shape(s.collar, onBody, blueLine.mix(blueTint, .4))
-	s.shape(s.label, onBody, goldTint)
+	s.fill(s.clothInner, 0, 0)
+	s.shape(s.neck, onBody, s.neckTint)
+	s.shape(s.collar, onBody, s.collarTint)
+	if s.dressed {
+		s.shape(s.label, onBody, s.goldTint)
+	}
 
-	s.arms[1].wrist = onBody.undo(phoneAt).sub(vec{middleX, shoulderY, 0})
+	s.arms[1].wrist = onBody.undo(phoneAt.sub(vec{2600 * (lookVal.zoom - s.zoom)})).sub(vec{middleX, shoulderY, 0})
 	s.arms[1].wrist[0] = -s.arms[1].wrist[0] - shoulder // as if it were the other arm
 	var sleeves [2]sleeve
 	for i := range s.arms {
 		sleeves[i] = s.arms[i].sleeve()
 		if s.arms[i].holding {
-			s.shape(sleeves[i].upper, onBody, blueTint)
+			s.shape(sleeves[i].upper, onBody, s.clothTint)
 		} else {
-			s.edged(sleeves[i].upper, onBody, blueTint, blueLine, -s.arms[i].side, 1)
+			s.edged(sleeves[i].upper, onBody, s.clothTint, s.clothLine, -s.arms[i].side, 1)
 		}
 	}
 	if !s.arms[0].near {
@@ -550,10 +542,10 @@ func (s *avatar3D) draw(a *avatar) {
 	}
 
 	// The side of the head, the ear, and the front, which carries the face.
-	s.shape(s.skull, onHead, skinSide)
-	s.shape(s.ear, onHead, skinTint)
+	s.shape(s.skull, onHead, s.skinSide)
+	s.shape(s.ear, onHead, s.skinTint)
 	s.see(s.skull, onHead, part{0, skullSides/2 - 4, 2*skullRows - 2, skullSides/2 + 4}, false)
-	s.fill(skinTint, 0, 0)
+	s.fill(s.skinTint, 0, 0)
 	eyes := poses["pupils"] // the eyes stay on what they look at while the head turns
 	eyes.v[moveX] += max(-24, min(24, 1.1*(s.gaze-(s.turning[2].now-bodyPoses[s.pose].look))))
 	poses["pupils"] = eyes
@@ -565,31 +557,16 @@ func (s *avatar3D) draw(a *avatar) {
 		}
 	}
 	s.face = false
-	s.shape(s.nose, onHead, noseTint)
+	s.shape(s.nose, onHead, s.noseTint)
 
 	s.see(hair, still, part{0, hairCorner, last, hairBehind}, false)
-	s.fill(hairSide, 0, 0)
+	s.fill(s.hairSide, 0, 0)
 	s.see(hair, still, part{0, 0, last, hairCorner}, false)
-	s.fill(hairTint, 0, 0)
-	s.shape(s.hair.fringe, still, hairTint)
-	hat := poses["hat"].v
-	onHat := turned(0, 0, hat[turn], vec{506, 320, 0})
-	onHat.at[1] += hat[moveY]
-	onHat = onHat.then(onHead)
-	s.shape(s.shade, onHead, hairSide.mix(hairBack, .6)) // where it touches the hair
-	s.shape(s.dome, onHat, hatTint)
-	s.shape(s.band, onHat, hatBand)
-	for col := 0; col < hatSides; col += 3 { // the ribs of the wool turn with the head
-		from, to := onHat.apply(s.band.points[s.band.cols+col]), onHat.apply(s.band.points[7*s.band.cols+col])
-		if out := onHat.turn(s.band.points[4*s.band.cols+col].sub(vec{506, 0, 0})); out[2] < 90 {
-			continue
-		}
-		from, to = s.project(from), s.project(to)
-		for _, piece := range strokeShapes([][]point{{{from[0], from[1]}, {to[0], to[1]}}}, 2) {
-			s.brush.shape(piece)
-		}
+	s.fill(s.hairTint, 0, 0)
+	s.shape(s.hair.fringe, still, s.hairTint)
+	if s.dressed {
+		s.hat(poses["hat"].v, onHead)
 	}
-	s.brush.paint(s.frame, [3]byte{byte(hatRib[0]), byte(hatRib[1]), byte(hatRib[2])})
 
 	s.forearm(&s.arms[1], sleeves[1], onBody)
 	if s.arms[0].near {
@@ -601,13 +578,33 @@ func (s *avatar3D) draw(a *avatar) {
 			at := s.project(onHead.apply(vec{900, 200, 0}))
 			m := placed["extra"]
 			for i := range m {
-				m[i] *= zoom
+				m[i] *= s.zoom
 			}
-			m[4] += at[0] - 900*zoom
-			m[5] += at[1] - 200*zoom
+			m[4] += at[0] - 900*s.zoom
+			m[5] += at[1] - 200*s.zoom
 			a.drawPart(p, map[string]matrix{p.In: m})
 		}
 	}
+}
+
+func (s *avatar3D) hat(moved [5]float64, onHead placing) {
+	onHat := turned(0, 0, moved[turn], vec{506, 320, 0})
+	onHat.at[1] += moved[moveY]
+	onHat = onHat.then(onHead)
+	s.shape(s.shade, onHead, s.hairSide.mix(s.hairBack, .6)) // where it touches the hair
+	s.shape(s.dome, onHat, s.hatTint)
+	s.shape(s.band, onHat, s.hatBand)
+	for col := 0; col < hatSides; col += 3 { // the ribs of the wool turn with the head
+		from, to := onHat.apply(s.band.points[s.band.cols+col]), onHat.apply(s.band.points[7*s.band.cols+col])
+		if out := onHat.turn(s.band.points[4*s.band.cols+col].sub(vec{506, 0, 0})); out[2] < 90 {
+			continue
+		}
+		from, to = s.project(from), s.project(to)
+		for _, piece := range strokeShapes([][]point{{{from[0], from[1]}, {to[0], to[1]}}}, 2) {
+			s.brush.shape(piece)
+		}
+	}
+	s.brush.paint(s.frame, [3]byte{byte(s.hatRib[0]), byte(s.hatRib[1]), byte(s.hatRib[2])})
 }
 
 func (s *avatar3D) shape(m *sheet, at placing, c tint) { s.painter.draw(m, at, c) }
@@ -624,17 +621,17 @@ func (s *avatar3D) edged(m *sheet, at placing, c, line tint, right, down float64
 func (s *avatar3D) forearm(r *arm, v sleeve, onBody placing) {
 	// The nearer and the more folded, the lighter. A straight arm has only one colour.
 	near := max(0, min(1, r.now[2]/230)) * v.folded
-	c := blueTint.mix(blueNear, near)
+	c := s.clothTint.mix(s.clothNear, near)
 	if r.holding {
-		s.shape(v.lower, onBody, blueTint)
+		s.shape(v.lower, onBody, s.clothTint)
 		return
 	}
-	s.edged(v.lower, onBody, c, blueLine, -r.side*1.2*v.folded, 1.8*v.folded)
-	hand := handTint.mix(handLine, .3*(1-max(0, min(1, r.now[2]/200))))
+	s.edged(v.lower, onBody, c, s.clothLine, -r.side*1.2*v.folded, 1.8*v.folded)
+	hand := s.handTint.mix(s.handLine, .3*(1-max(0, min(1, r.now[2]/200))))
 	parts := r.hand(v.wrist, v.along)
 	r.place(parts)
 	cuff := func() {
-		c := blueLine.mix(blueTint, .5*near)
+		c := s.clothLine.mix(s.clothTint, .5*near)
 		s.see(v.cuff, onBody, part{}, true) // seen from above it would be a ring
 		s.fill(c, 0, 0)
 		s.shape(v.cuff, onBody, c)
@@ -644,36 +641,26 @@ func (s *avatar3D) forearm(r *arm, v sleeve, onBody placing) {
 	} else {
 		cuff()
 	}
-	if r.now[15] > 70 { // a pointing hand goes over the face, which has the same colour: it needs a border
-		for _, m := range parts {
-			s.see(m, onBody, part{}, false)
-			for _, way := range [4][2]float64{{-1.2, 0}, {1.2, 0}, {0, -1.2}, {0, 1.2}} {
-				s.fill(handLine, way[0], way[1])
-			}
-		}
-	}
+	// The hand has the colour of the face, so it needs a border, and each finger one that tells it from the others.
 	for _, m := range parts {
-		s.shape(m, onBody, hand)
-	}
-	// Fingers together are one piece, told apart by a thin line where they end.
-	if closed := 1 - r.now[13]/8; closed > .3 && r.now[15] < 70 {
-		for _, line := range r.creases(v.wrist, v.along) {
-			var on []point
-			for _, q := range line {
-				q = s.project(onBody.apply(vec{middleX + r.side*(shoulder+q[0]), shoulderY + q[1], q[2]}))
-				on = append(on, point{q[0], q[1]})
-			}
-			for _, piece := range strokeShapes([][]point{on}, 1.5*closed) {
-				s.brush.shape(piece)
-			}
-			s.brush.paint(s.frame, [3]byte{byte(handLine[0]), byte(handLine[1]), byte(handLine[2])})
+		s.see(m, onBody, part{}, false)
+		for _, way := range [4][2]float64{{-1.2, 0}, {1.2, 0}, {0, -1.2}, {0, 1.2}} {
+			s.fill(s.handLine, way[0], way[1])
 		}
+	}
+	s.shape(parts[0], onBody, hand)
+	for _, m := range parts[1:] {
+		s.edged(m, onBody, hand, s.handLine, -r.side*.9, .3)
+		s.edged(m, onBody, hand, s.handLine, r.side*.9, .3)
+	}
+	if r.now[15] < 60 { // folded, they are in front of the palm
+		s.shape(parts[0], onBody, hand)
 	}
 }
 
 // lift takes a point of the drawn face to the screen.
 func (s *avatar3D) lift(q point) point {
-	v := s.project(s.head.apply(onHead(q[0], q[1])))
+	v := s.project(s.head.apply(s.onHead(q[0], q[1])))
 	return point{v[0], v[1]}
 }
 
@@ -768,39 +755,17 @@ type grip struct{ wrist, fingers, palm, thumb vec }
 
 func (r *arm) grip(wrist, lower vec) grip {
 	n := &r.now
-	g := grip{wrist: wrist, fingers: vec{n[7], n[8], n[9]}.unit(lower), palm: vec{n[10], n[11], n[12]}}
-	if bend := g.fingers.dot(lower); bend < .35 { // a wrist does not fold back
-		g.fingers = g.fingers.add(lower.times(.35 - bend)).unit(lower)
-	}
-	g.palm = g.palm.sub(g.fingers.times(g.palm.dot(g.fingers))).unit(vec{0, 0, 1})
+	from, elbow, _ := r.joints()
+	up := func(v vec) vec { return vec{v[0], -v[1], v[2]} } // y goes down here
+	h := actHand{up(vec{n[7], n[8], n[9]}.unit(lower)), up(vec{n[10], n[11], n[12]})}
+	h = h.inReach(up(elbow.sub(from)).unit(vec{0, -1, 0}), up(lower))
+	g := grip{wrist: wrist, fingers: up(h.along), palm: up(h.palm)}
 	g.thumb = g.fingers.cross(g.palm)
 	return g
 }
 
 func (g grip) at(along, side, out float64) vec {
 	return g.wrist.add(g.fingers.times(along)).add(g.thumb.times(side)).add(g.palm.times(out))
-}
-
-// fingerThick is half of it. Three fingers and a thumb, thick: at this size five thin ones cannot be told apart.
-const fingerThick = 24.0
-
-// finger gives the line in the middle of one, from its knuckle; 0 is the one beside the thumb.
-func (r *arm) finger(g grip, i int) []vec {
-	side := 1 - float64(i)
-	sin, cos := math.Sincos(side * r.now[13] * math.Pi / 180)
-	along, curl := g.fingers.times(cos).add(g.thumb.times(sin)), r.now[15]
-	if i == 0 {
-		curl = r.now[14]
-	}
-	now, angle, long := g.at(70-4*math.Abs(side), side*(28+.3*r.now[13]), 0), 0.0, []float64{84, 95, 78}[i]
-	line := []vec{now}
-	for range 4 { // the bend is shared along it, so it is round
-		angle += curl / 2 * math.Pi / 180
-		sin, cos := math.Sincos(angle)
-		now = now.add(along.times(cos * long / 4)).add(g.palm.times(sin * long / 4))
-		line = append(line, now)
-	}
-	return line
 }
 
 // capped closes a line of the same thickness with a round end.
@@ -817,48 +782,42 @@ func capped(line []vec, thick float64) (out []vec, radius []float64) {
 	return out, radius
 }
 
-// hand is a palm, three fingers and a thumb.
-func (r *arm) hand(wrist, lower vec) []*sheet {
+// hand is a palm, a thumb and four fingers, the nearest one the last.
+func (r *arm) hand(wrist, lower vec) (parts []*sheet) {
+	const long, plump = 126, 1.25 // wider than the sleeve, and all round shapes
 	g := r.grip(wrist, lower)
+	h := hand{wrist, g.fingers, g.palm, g.thumb, long}
+	fingers := h.fingers(max(0, min(1, r.now[14]/125)), max(0, min(1, r.now[15]/125)), max(0, min(1, max(r.now[13]/17, r.now[16]-.5))))
 	var line []vec
-	radius := []float64{0, 20, 33, 37, 40, 46, 51, 53, 50, 41, 24, 0}
-	for i, along := range []float64{-15, -12, -4, 8, 22, 38, 56, 72, 86, 97, 104, 107} {
-		line, radius = append(line, g.at(along, 0, 0)), append(radius, radius[i])
+	for _, along := range []float64{-.16, -.13, -.05, .10, .30, .50, .70, .85, .95, 1.02, 1.05} {
+		line = append(line, h.at(along, .01+.03*max(0, along), 0))
 	}
-	palm := tube(line, radius[:len(line)], g.thumb, 14)
+	palm := tube(line, []float64{0, .19 * long, .26 * long, .32 * long, .41 * long, .45 * long, .46 * long, .44 * long, .375 * long, .23 * long, 0}, h.side, 14)
 	for i, v := range palm.points { // flat
-		palm.points[i] = v.sub(g.palm.times(.5 * v.sub(wrist).dot(g.palm)))
+		palm.points[i] = v.sub(h.palm.times(.55 * v.sub(wrist).dot(h.palm)))
 	}
-	parts := []*sheet{palm}
-	for i := range 3 {
-		line, radius := capped(r.finger(g, i), fingerThick)
-		parts = append(parts, tube(line, radius, g.thumb, 10))
-	}
-	open := r.now[16]
-	along := g.fingers.times(1 - .5*open).add(g.thumb.times(.3 + .7*open)).add(g.palm.times(.3 * (1 - open))).unit(g.fingers)
-	base := g.at(24, 20, 4)
-	middle := base.add(along.times(44 + 14*open))
-	line, radius = capped([]vec{base, base.add(along.times(22)), middle, middle.add(along.to(g.fingers, .35).unit(along).times(32))}, 21)
-	return append(parts, tube(line, radius, along.cross(g.palm).unit(g.thumb), 10))
-}
-
-// creases are the lines between the fingers, on the side that is seen.
-func (r *arm) creases(wrist, lower vec) (lines [][]vec) {
-	g := r.grip(wrist, lower)
-	for i := range 2 {
-		a, b := r.finger(g, i), r.finger(g, i+1)
-		var line []vec
-		for k := 2; k < len(a); k++ {
-			line = append(line, a[k].to(b[k], .5))
+	order := []int{0, 1, 2, 3, 4}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(fingers[a].line[2][2], fingers[b].line[2][2]) })
+	parts = append(parts, palm)
+	for _, i := range order {
+		f := fingers[i]
+		across := h.side
+		if i == 4 {
+			across = h.palm
 		}
-		lines = append(lines, line)
+		line, radius := capped(f.line[:], f.thick[3]*plump)
+		for k := range f.thick {
+			radius[k] = f.thick[k] * plump
+		}
+		parts = append(parts, tube(line, radius, across, 10))
 	}
-	return lines
+	return parts
 }
 
 // hair3D is a cloth that hangs around the head. The upper rows are fixed to it; the rest have weight, stay behind when
 // the head moves, swing and never enter the head.
 type hair3D struct {
+	*look
 	rest    []vec // on the head
 	goal    []vec // where they would be at rest, now and one step before
 	last    []vec
@@ -879,33 +838,18 @@ const (
 	hairBehind = 16 // and where it goes behind the head
 )
 
-var hairRows = []float64{172, 176, 192, 222, 268, 328, 400, 470, 540, 610, 680, 750, 820, 890, 950, 1004}
-
 const (
-	hairLoose = 7 // the first row that moves
-	hairStep  = 2 * avatarStep
-	hairBody  = .7 // from 0, a loose cloth, to 1, a helmet
+	hairStep = 2 * avatarStep
+	hairBody = .7 // from 0, a loose cloth, to 1, a helmet
 )
 
-func hairAt(degrees, y float64) vec {
-	const x, wide, deep = 506.0, 346.0, 290.0
-	k := 1.0
-	if y < 480 {
-		k = rounded((480-y)/309, 2.7)
-	} else {
-		k = 1 + .2*(y-480)/540
-	}
-	dx, dz := around(degrees, wide*k+.01, deep*k+.01, 4)
-	return vec{x + dx + (y-300)*-.02, y, dz - 6}
-}
-
-func (h *hair3D) grow(head placing) {
-	cloth := newSheet(len(hairRows), hairCols, func(row, col int) vec {
-		y := hairRows[row]
+func (h *hair3D) grow(l *look, head placing) {
+	h.look = l
+	cloth := newSheet(len(h.hairRows), hairCols, func(row, col int) vec {
+		y := h.hairRows[row]
 		t := float64(col) / (hairCols - 1)
-		edge := -24 - 20*max(0, (y-300)/700) // the lock in front opens towards the bottom
-		degrees := edge + (-250-edge)*t
-		return hairAt(degrees, y)
+		edge := l.edge[0] - l.edge[1]*max(0, (y-300)/700) // the lock in front opens towards the bottom
+		return l.hairAt(edge+(l.edge[2]-edge)*t, y)
 	})
 	cloth.mirrored = true // its columns go to the left
 	h.rest = append([]vec(nil), cloth.points...)
@@ -918,8 +862,8 @@ func (h *hair3D) grow(head placing) {
 			h.long[i] = v.sub(h.rest[i-hairCols]).length()
 		}
 	}
-	for _, y := range hairRows {
-		wide, deep := headSize(max(headY, min(headY+headTall*.8, y)))
+	for _, y := range h.hairRows {
+		wide, deep := l.headSize(max(headY, min(headY+headTall*.8, y)))
 		h.head = append(h.head, [2]float64{wide, deep})
 	}
 	for i, v := range h.rest {
@@ -927,12 +871,17 @@ func (h *hair3D) grow(head placing) {
 		h.room = append(h.room, min(1, .97*math.Sqrt(math.Hypot(x*x, z*z)))*min(1, max(0, (930-v[1])/230))) // it ends at the jaw
 	}
 
-	// The fringe does not move: it goes over the forehead, from the parting to the ear.
-	hem := [][2]float64{{-24, 296}, {-21, 352}, {-16, 392}, {-9, 420}, {0, 437}, {12, 445}, {28, 449}, {44, 453}, {58, 458}, {74, 466}, {84, 471}}
-	h.fringe = newSheet(11, len(hem), func(row, col int) vec {
-		t := float64(row) / 10
-		y := 172 + (hem[col][1]-172)*t*(.25+.75*t)
-		return hairAt(hem[col][0], y)
+	// The fringe does not move: it goes over the forehead.
+	h.fringe = newSheet(18, 33, func(row, col int) vec {
+		at := float64(col) / 32 * float64(len(l.hem)-1)
+		i := min(int(at), len(l.hem)-2)
+		curve := func(c int) float64 { // through the points, without corners
+			q := func(j int) float64 { return l.hem[max(0, min(len(l.hem)-1, j))][c] }
+			u, a, b, d, e := at-float64(i), q(i-1), q(i), q(i+1), q(i+2)
+			return b + .5*u*(d-a+u*(2*a-5*b+4*d-e+u*(3*(b-d)+e-a)))
+		}
+		t, top := float64(row)/17, l.hairRows[0]
+		return l.hairAt(curve(0), top+(curve(1)-top)*t*(.25+.75*t))
 	})
 	h.fringe0 = append([]vec(nil), h.fringe.points...)
 	h.cloth = cloth
@@ -943,7 +892,7 @@ func (h *hair3D) advance(head placing) {
 	const dt = hairStep
 	down := vec{0, 1, 0}
 	tilt := down.sub(head.turn(down)) // what gravity pulls when the head is not upright
-	last := len(hairRows) - 1
+	last := len(h.hairRows) - 1
 	for i := range h.now {
 		h.last[i], h.goal[i] = h.goal[i], head.apply(h.rest[i])
 		// Most of the way it goes with the head, as hair with body does: only what is left makes it swing.
@@ -951,12 +900,12 @@ func (h *hair3D) advance(head placing) {
 		h.now[i], h.before[i] = h.now[i].add(carried), h.before[i].add(carried)
 		h.away[i] = h.now[i].sub(h.goal[i])
 	}
-	for row := range hairRows {
-		loose := float64(row-hairLoose+1) / float64(last-hairLoose+1) // 0 at the root, 1 at the tip
+	for row := range h.hairRows {
+		loose := float64(row-h.hairLoose+1) / float64(last-h.hairLoose+1) // 0 at the root, 1 at the tip
 		stiff := 95 + 800*(1-loose)*(1-loose)
 		for col := range hairCols {
 			i := row*hairCols + col
-			if row < hairLoose {
+			if row < h.hairLoose {
 				h.now[i], h.before[i] = h.goal[i], h.goal[i]
 				continue
 			}
@@ -984,7 +933,8 @@ func (h *hair3D) advance(head placing) {
 				if in := math.Sqrt(math.Sqrt(x*x + z*z)); in < h.room[i] && in > .01 {
 					in /= h.room[i]
 					v[0], v[2] = headX+(v[0]-headX)/in, headZ+(v[2]-headZ)/in
-					now = now.to(head.apply(v), .4)                 // little by little
+					now = now.to(head.apply(v), .4) // little by little
+					now = up.add(now.sub(up).unit(down).times(h.long[i]))
 					h.before[i] = now.sub(h.goal[i].sub(h.last[i])) // it goes along with the head, without bouncing
 				}
 			}
@@ -996,7 +946,7 @@ func (h *hair3D) advance(head placing) {
 // place leaves the hair where the head is drawn, which also breathes.
 func (h *hair3D) place(head placing) {
 	copy(h.cloth.points, h.now)
-	for i := range hairLoose * hairCols {
+	for i := range h.hairLoose * hairCols {
 		h.cloth.points[i] = head.apply(h.rest[i])
 	}
 	for i, v := range h.fringe0 {

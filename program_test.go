@@ -133,13 +133,13 @@ func TestMood(t *testing.T) {
 		face, body string
 	}{
 		{0, false, nil, "neutral", "saluda"},
-		{time.Minute, true, nil, "neutral", ""},
+		{time.Minute, true, nil, "atento", ""},
 		{time.Minute, false, []message{{Waiting: &yes}}, "pensando", "pensativa"},
-		{time.Minute, true, []message{{Waiting: &yes}}, "neutral", ""}, // it keeps the conversation while it waits
+		{time.Minute, true, []message{{Waiting: &yes}}, "atento", ""}, // it keeps the conversation while it waits
 		{time.Minute, true, []message{{Leaving: &yes}, {Face: "aburrido"}}, "alegre", "saluda"},
 		{time.Minute, false, []message{{Waiting: &yes}, {Face: "aburrido"}}, "aburrido", ""},
 		{time.Minute, true, []message{{Pose: "celebra"}}, "neutral", "celebra"},
-		{time.Minute, true, []message{{Face: "nope", Pose: "nope"}}, "neutral", ""},
+		{time.Minute, true, []message{{Face: "nope", Pose: "nope"}}, "atento", ""},
 	} {
 		var s scene
 		for _, m := range c.said {
@@ -147,6 +147,25 @@ func TestMood(t *testing.T) {
 		}
 		if face, body := s.mood(now, c.age, c.talking); face != c.face || body != c.body {
 			t.Errorf("%+v: %s, %s", c, face, body)
+		}
+	}
+}
+
+// Without orders the face changes while it talks, in the mood of the last one it was asked for.
+func TestUsualFaces(t *testing.T) {
+	now := time.Now()
+	for last, want := range map[string]int{"": len(usualFaces), "guino": len(cheerfulFaces), "triste": 1} {
+		var s scene
+		s.hear(message{Face: last}, now)
+		seen := map[string]bool{}
+		for at := expressionTime; at < time.Minute; at += time.Second {
+			face, _ := s.mood(now.Add(at), at, true)
+			if seen[face] = true; faces[face] == "" {
+				t.Fatalf("after %q: unknown face %q", last, face)
+			}
+		}
+		if len(seen) != want {
+			t.Errorf("after %q it shows %v", last, seen)
 		}
 	}
 }

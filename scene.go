@@ -3,6 +3,8 @@ package main
 import (
 	"cmp"
 	"encoding/binary"
+	"image"
+	"slices"
 	"sync"
 	"time"
 )
@@ -10,6 +12,16 @@ import (
 const (
 	expressionTime = 6 * time.Second
 	helloTime      = 2600 * time.Millisecond
+	usualTime      = 4 * time.Second
+)
+
+// What shows while it talks if nobody asks for a face, one after another: it is never the same for long. The mood of the
+// last one that was asked for stays: after good news it goes on cheerful, and after bad news only calm.
+var (
+	usualFaces    = []string{"neutral", "atento"}
+	cheerfulFaces = []string{"picara", "atento", "orgullosa", "neutral"}
+	cheerful      = []string{"alegre", "guino", "emocionado", "picara", "enamorada", "orgullosa"}
+	serious       = []string{"triste", "preocupada", "asustada", "avergonzada", "enojada"}
 )
 
 // What can be asked of it, and how it looks: the voice AI reads this to choose.
@@ -86,21 +98,40 @@ func (s *scene) mood(now time.Time, age time.Duration, talking bool) (face, body
 		return "neutral", "saluda"
 	case s.waiting && !talking:
 		return "pensando", "pensativa"
+	case !talking || slices.Contains(serious, s.face):
+		return "neutral", ""
 	}
-	return "neutral", ""
+	usual := usualFaces
+	if slices.Contains(cheerful, s.face) {
+		usual = cheerfulFaces
+	}
+	return usual[int(age/usualTime)%len(usual)], ""
+}
+
+// character is who appears, whatever engine draws it. The time of advance is avatarStep.
+type character interface {
+	advance(face, body string, talking bool, voice mouthSound) error
+	draw()
+	screen() *image.RGBA // 360x640
 }
 
 // show is one character on screen, moved by the clock.
 type show struct {
-	*avatar
+	character
 	scene
 	start, last time.Time
 	owed        float64
 }
 
 func newShow(custom *avatarCustom, now time.Time) (*show, error) {
-	a, err := newAvatar(avatarVal, custom)
-	return &show{avatar: a, start: now, last: now}, err
+	var c character
+	var err error
+	if custom != nil && custom.other != nil {
+		c, err = custom.other()
+	} else {
+		c, err = newAvatar(avatarVal, custom)
+	}
+	return &show{character: c, start: now, last: now}, err
 }
 
 // picture leaves in frame how it looks now.
@@ -114,6 +145,6 @@ func (s *show) picture(now time.Time) error {
 			return err
 		}
 	}
-	s.avatar.draw()
+	s.draw()
 	return nil
 }

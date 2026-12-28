@@ -41,7 +41,7 @@ func run(custom *avatarCustom, in io.Reader, out io.Writer) error {
 			s.hear(m, time.Now())
 		}
 	}()
-	picture := make([]byte, s.Size[0]*s.Size[1]*3/2)
+	picture := make([]byte, len(s.screen().Pix)*3/8)
 	tick := time.NewTicker(time.Second / videoFPS)
 	defer tick.Stop()
 	for {
@@ -53,7 +53,7 @@ func run(custom *avatarCustom, in io.Reader, out io.Writer) error {
 		if err := s.picture(time.Now()); err != nil {
 			return err
 		}
-		yuv420(s.frame, picture)
+		yuv420(s.screen(), picture)
 		if _, err := out.Write(picture); err != nil {
 			return err
 		}
@@ -71,10 +71,10 @@ func describe(custom *avatarCustom, out io.Writer) error {
 
 func main() {
 	folder, _ := os.UserConfigDir()
-	path := flag.String("character", filepath.Join(folder, "val", "avatar.json"), "file of your own character; without it, Val")
+	path := flag.String("character", filepath.Join(folder, "val", "avatar.json"), "val, cora, noa, sumi or the file of your own; without it, Val")
 	port := flag.Int("port", 0, "of the creator; 0 takes a free one")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: val [-character file] describe | run | creator\nSee README.md.")
+		fmt.Fprintln(os.Stderr, "usage: val [-character name or file] describe | run | creator\nSee README.md.")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -85,7 +85,11 @@ func main() {
 }
 
 func start(command, path string, port int) error {
+	custom, included := characters[path]
 	if command == "creator" {
+		if included {
+			return fmt.Errorf("%s comes with the program and cannot be changed: give the file of your own", path)
+		}
 		listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
 		if err != nil {
 			return err
@@ -98,9 +102,11 @@ func start(command, path string, port int) error {
 		flag.Usage()
 		os.Exit(2)
 	}
-	custom, err := readAvatar(path)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "val: %s cannot be used, showing Val: %v\n", path, err)
+	if !included {
+		var err error
+		if custom, err = readAvatar(path); err != nil {
+			fmt.Fprintf(os.Stderr, "val: %s cannot be used, showing Val: %v\n", path, err)
+		}
 	}
 	if command == "describe" {
 		return describe(custom, os.Stdout)

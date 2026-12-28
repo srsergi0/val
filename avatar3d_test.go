@@ -8,8 +8,22 @@ import (
 )
 
 // Going from any pose to any other, arms keep their bones, hair does not stretch and nothing flies away.
-func TestAvatar3DHoldsTogether(t *testing.T) {
-	a, err := newAvatar(avatarVal, nil)
+func TestAvatar3DHoldsTogether(t *testing.T) { forEach(t, holdsTogether) }
+
+func forEach(t *testing.T, test func(*testing.T, *avatarCustom)) {
+	for who, custom := range characters {
+		if custom != nil && custom.other != nil {
+			continue // it has its own engine
+		}
+		t.Run(who, func(t *testing.T) {
+			t.Parallel()
+			test(t, custom)
+		})
+	}
+}
+
+func holdsTogether(t *testing.T, custom *avatarCustom) {
+	a, err := newAvatar(avatarVal, custom)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +51,12 @@ func TestAvatar3DHoldsTogether(t *testing.T) {
 				if u, f := elbow.sub(shoulder).length(), wrist.sub(elbow).length(); math.Abs(u-arm3D) > 1 || math.Abs(f-arm3D) > 1 {
 					t.Fatalf("%s to %s: arm of %.0f and forearm of %.0f", from, to, u, f)
 				}
-				for k := hairLoose * hairCols; k < len(s.hair.now); k++ {
+				up := func(v vec) vec { return vec{v[0], -v[1], v[2]} }
+				g := s.arms[0].grip(wrist, wrist.sub(elbow).unit(vec{}))
+				if wrong := strained(up(elbow.sub(shoulder)), up(wrist.sub(elbow)), actHand{up(g.fingers), up(g.palm)}); wrong != "" {
+					t.Fatalf("%s to %s: %s", from, to, wrong)
+				}
+				for k := s.hairLoose * hairCols; k < len(s.hair.now); k++ {
 					if long := s.hair.now[k].sub(s.hair.now[k-hairCols]).length(); !(long < 1.35*s.hair.long[k] && long > .5*s.hair.long[k]) {
 						t.Fatalf("%s to %s: a lock of %.0f measures %.0f", from, to, s.hair.long[k], long)
 					}
@@ -55,7 +74,7 @@ func TestAvatar3DHoldsTogether(t *testing.T) {
 func TestHairSwings(t *testing.T) {
 	var h hair3D
 	upright := turned(0, 0, 0, neckAt)
-	h.grow(upright)
+	h.grow(lookVal, upright)
 	tip := len(h.rest) - hairCols
 	away := func(head placing) float64 { return h.now[tip].sub(head.apply(h.rest[tip])).length() }
 	aside := turned(25, 0, 0, neckAt)
@@ -84,13 +103,18 @@ func TestHairSwings(t *testing.T) {
 }
 
 // It comes to the camera and goes away from it, and never so much that the head leaves the picture.
-func TestAvatar3DDepth(t *testing.T) {
-	head := func(t *testing.T, face, body string) (wide float64) {
-		a, err := newAvatar(avatarVal, nil)
+func TestAvatar3DDepth(t *testing.T) { forEach(t, depth) }
+
+func depth(t *testing.T, custom *avatarCustom) {
+	head := func(t *testing.T, face, body string, still bool) (wide float64) {
+		a, err := newAvatar(avatarVal, custom)
 		if err != nil {
 			t.Fatal(err)
 		}
 		s := a.solid
+		if still { // without what each phrase adds by chance
+			s.takeUntil = math.Inf(1)
+		}
 		for i := range 360 {
 			if err := a.advance(face, body, true, mouthSound{level: math.Abs(math.Sin(float64(i) / 14))}); err != nil {
 				t.Fatal(err)
@@ -104,7 +128,7 @@ func TestAvatar3DDepth(t *testing.T) {
 				left, right = min(left, p[0]), max(right, p[0])
 			}
 			wide = max(wide, right-left)
-			if hat := s.project(s.head.apply(vec{460, hatTop, 0})); left < 0 || right > float64(a.Size[0]) || hat[1] < 0 {
+			if hat := s.project(s.head.apply(vec{460, min(hatTop, s.hairRows[0]), 0})); left < 0 || right > float64(a.Size[0]) || hat[1] < 0 {
 				t.Fatalf("%s, %s: the head goes from %.0f to %.0f and the hat to %.0f", face, body, left, right, hat[1])
 			}
 		}
@@ -114,18 +138,20 @@ func TestAvatar3DDepth(t *testing.T) {
 		t.Run(face, func(t *testing.T) {
 			t.Parallel()
 			for _, body := range slices.Sorted(maps.Keys(poses)) {
-				head(t, face, body)
+				head(t, face, body, false)
 			}
 		})
 	}
-	if near, far := head(t, "picara", "escucha"), head(t, "asustada", "susto"); near < 1.3*far {
+	if near, far := head(t, "picara", "escucha", true), head(t, "asustada", "susto", true); near < 1.3*far {
 		t.Errorf("the head measures %.0f when it comes near and %.0f when it goes away", near, far)
 	}
 }
 
 // While talking the head takes a direction and a distance for each phrase, and stays there until the next.
-func TestAvatar3DHoldsEachPhrase(t *testing.T) {
-	a, err := newAvatar(avatarVal, nil)
+func TestAvatar3DHoldsEachPhrase(t *testing.T) { forEach(t, holdsEachPhrase) }
+
+func holdsEachPhrase(t *testing.T, custom *avatarCustom) {
+	a, err := newAvatar(avatarVal, custom)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,8 +190,10 @@ func TestAvatar3DHoldsEachPhrase(t *testing.T) {
 }
 
 // Neither waiting nor talking makes it raise the hands: that is for strong feelings.
-func TestAvatar3DKeepsHandsLow(t *testing.T) {
-	a, err := newAvatar(avatarVal, nil)
+func TestAvatar3DKeepsHandsLow(t *testing.T) { forEach(t, keepsHandsLow) }
+
+func keepsHandsLow(t *testing.T, custom *avatarCustom) {
+	a, err := newAvatar(avatarVal, custom)
 	if err != nil {
 		t.Fatal(err)
 	}

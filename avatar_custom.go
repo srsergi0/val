@@ -33,6 +33,9 @@ type avatarCustom struct {
 		Scale *point `json:"scale"`
 		Shift point  `json:"shift"`
 	} `json:"bones"`
+
+	look  *look                     // one of looks.go
+	other func() (character, error) // who draws it, if it is not avatar.go
 }
 
 // readAvatar returns nil without an error when there is no such file.
@@ -65,6 +68,10 @@ func parseAvatar(data []byte) (*avatarCustom, error) {
 
 // apply dresses the base character.
 func (c *avatarCustom) apply(rig *avatarRig) error {
+	if c.look != nil {
+		rig.speed, rig.energy, rig.Parts = c.Speed, c.Energy, nil
+		return json.Unmarshal(c.look.face, rig)
+	}
 	if len(c.Parts) == 0 || len(c.Parts) > maxAvatarParts {
 		return fmt.Errorf("avatar: the character needs between 1 and %d parts", maxAvatarParts)
 	}

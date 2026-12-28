@@ -26,6 +26,21 @@ Crea `video.json` en la carpeta de la sesión, junto a `voice.json`:
 
 En la siguiente llamada, `request_video` muestra a Val. No hace falta reiniciar el puente.
 
+## Personajes
+
+| Nombre | Cómo es |
+| --- | --- |
+| `val` | Curiosa y despierta, con gorro de lana |
+| `cora` | Tranquila e irónica. Su pelo es un globo de diálogo |
+| `noa` | 25 años, pícara y sin prisa. Dibujada como un juego de la primera PlayStation |
+| `sumi` | 25 años, seria y de pocas palabras. Dibujada con tinta: la pared y los signos cambian con lo que siente |
+
+Se elige con `-character`, y sin él sale Val:
+
+```json
+{ "command": ["/ruta/a/val", "-character", "noa"] }
+```
+
 ## Tu propio personaje
 
 ```
@@ -39,7 +54,7 @@ Abre la dirección que aparece, diseña el personaje y guárdalo: desde entonces
 { "command": ["/ruta/a/val", "-character", "/ruta/ana.json"] }
 ```
 
-Los personajes propios se dibujan todavía con el motor plano; el de Val es el de volumen.
+Los personajes propios se dibujan todavía con el motor plano; los incluidos tienen volumen.
 
 ## Conectarlo a otra aplicación
 
@@ -48,7 +63,7 @@ Los personajes propios se dibujan todavía con el motor plano; el de Val es el d
 | Campo | Significado |
 | --- | --- |
 | `faces`, `poses` | Nombre y descripción de cada cara y postura que se puede pedir |
-| `voice`, `instructions` | Voz y forma de hablar del personaje propio, si las tiene |
+| `voice`, `instructions` | Voz y forma de hablar del personaje, si las tiene |
 
 **`val run`** dibuja hasta que se cierra su entrada.
 
@@ -72,6 +87,13 @@ val run | ffplay -f rawvideo -pixel_format yuv420p -video_size 360x640 -framerat
 
 - `avatar3d.go`, `painter.go` y `brush.go`: volumen que parece un dibujo plano. Cada pieza se proyecta y solo se rellena
   su contorno con un color, de atrás hacia delante.
+- `looks.go` y `avatar_cora.json`: carácter de cada personaje incluido, y forma, colores y cara de Val y Cora.
+- `actor.go`: la actuación, sin dibujo: gestos, muelles, brazo y mano libres, labios que pide la voz y cámara en mano.
+  Un personaje con otro estilo la incluye y solo dice cómo se dibuja; `characters`, en `looks.go`, lo da a conocer.
+- `hand.go`: la mano de todas: palma, nudillos en arco, tres huesos por dedo y pulgar. Cada motor solo la dibuja.
+- `noa.go` y `noa/`: el dibujo de Noa, con pocos triángulos y una textura pequeña, dibujado a 180×320 y ampliado.
+  `noa/build.py` genera la malla, la textura, los ojos y las bocas (necesita numpy y Pillow).
+- `ink.go`, `sumi.go` y `sumi_sign.go`: un pincel de contorno irregular y colores planos, Sumi y sus signos de cómic.
 - `avatar.go` y `avatar_val.json`: poses, muelles y el motor plano de los personajes propios.
 - `mouth.go` y `avatar_lips.json`: una red pequeña, entrenada con voces sintéticas en español, reconoce cada sonido.
 - `avatar_custom.go`, `creator.go` y `creator.html`: el creador de personajes.

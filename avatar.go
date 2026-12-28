@@ -252,7 +252,9 @@ func newAvatar(data []byte, custom *avatarCustom) (*avatar, error) {
 		}
 	}
 	if custom == nil {
-		a.solid = newAvatar3D(a)
+		a.solid = newAvatar3D(a, lookVal)
+	} else if custom.look != nil {
+		a.solid = newAvatar3D(a, custom.look)
 	}
 	return a, nil
 }
@@ -590,6 +592,8 @@ func (a *avatar) place(poses map[string]bonePose, root matrix, still string) map
 	}
 	return placed
 }
+
+func (a *avatar) screen() *image.RGBA { return a.frame }
 
 // draw leaves the current pose in a.frame.
 func (a *avatar) draw() {
