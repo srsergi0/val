@@ -25,7 +25,7 @@ func TestProportions(t *testing.T) {
 			who[name] = &c.actor
 		}
 	}
-	if len(who) != 6 {
+	if len(who) != 4 {
 		t.Fatalf("%d characters measured", len(who))
 	}
 	for name, n := range who {

@@ -7,17 +7,20 @@ import (
 
 // Whatever can be asked of her is drawn in every style, every face is different, and none of her solids has a hole in it.
 func TestNelaExpressions(t *testing.T) {
-	for _, name := range []string{"nela", "nela-psx", "nela-8bits"} {
+	for name, style := range map[string]func() canvas{
+		"flat":        func() canvas { return newFlat() },
+		"PlayStation": func() canvas { return newBlocks(2, 10, 7, nil) },
+		"8 bits":      func() canvas { return newBlocks(4, 26, 10, nelaPalette) },
+	} {
 		seen := map[string]string{}
 		for face := range faces {
 			if _, ok := nelaFaces[face]; !ok {
 				t.Fatalf("face %q is missing", face)
 			}
-			c, err := characters[name].other()
+			n, err := newNela(style(), 5)
 			if err != nil {
 				t.Fatal(err)
 			}
-			n := c.(*nela)
 			n.seed = 1
 			for range 240 {
 				n.blink = 1e9
@@ -83,7 +86,7 @@ func BenchmarkNela(b *testing.B) {
 
 // The 8-bit style never shows a colour out of its palette, whatever the light.
 func TestPalette(t *testing.T) {
-	c, _ := characters["nela-8bits"].other()
+	c, _ := newNela(newBlocks(4, 26, 10, nelaPalette), 15)
 	allowed := map[[3]byte]bool{}
 	for _, p := range nelaPalette {
 		allowed[p.bytes()] = true

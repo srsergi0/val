@@ -72,7 +72,7 @@ func describe(custom *avatarCustom, out io.Writer) error {
 
 func main() {
 	folder, _ := os.UserConfigDir()
-	path := flag.String("character", filepath.Join(folder, "val", "avatar.json"), "val, cora, noa, sumi, nela, nela-psx, nela-8bits, vera or the file of your own; without it, Val")
+	path := flag.String("character", filepath.Join(folder, "val", "avatar.json"), "val, cora, noa, sumi, nela, vera or the file of your own; without it, Val")
 	port := flag.Int("port", 0, "of the creator; 0 takes a free one")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: val [-character name or file] describe | run | creator | design\nSee README.md.")
