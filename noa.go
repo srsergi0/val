@@ -159,7 +159,7 @@ func (n *noa) wear() {
 
 // arm builds the free one: shoulder, sleeve, palm and fingers.
 func (n *noa) arm(see func(vec)) {
-	from, elbow, wrist := joints(&n.held)
+	from, elbow, wrist := n.joints(&n.held)
 	skin := func(u, v float32) [2]float32 { return [2]float32{n.Hand[0] + u, n.Hand[1] + v} }
 	hang := func(p vec, much float64) vec { p[1] -= much; return p }
 	n.tube([]vec{from.to(elbow, -.14), from.to(elbow, .10), from.to(elbow, .4)}, []float64{.115, .128, .115}, 1, 6, see, .80, 1.1,

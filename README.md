@@ -34,6 +34,9 @@ En la siguiente llamada, `request_video` muestra a Val. No hace falta reiniciar 
 | `cora` | Tranquila e irónica. Su pelo es un globo de diálogo |
 | `noa` | 25 años, pícara y sin prisa. Dibujada como un juego de la primera PlayStation |
 | `sumi` | 25 años, seria y de pocas palabras. Dibujada con tinta: la pared y los signos cambian con lo que siente |
+| `nela` | Serena y curiosa: escucha de verdad. Formas planas sin contorno, y unas orejas enormes que también gesticulan |
+| `vera` | 28 años, secretaria ejecutiva: cálida, clara y con todo bajo control. Formas lisas, una nube de pelo y un corte de luz en diagonal |
+| `nela-psx`, `nela-8bits` | La misma Nela, dibujada como un juego de PlayStation o de 8 bits |
 
 Se elige con `-character`, y sin él sale Val:
 
@@ -94,6 +97,13 @@ val run | ffplay -f rawvideo -pixel_format yuv420p -video_size 360x640 -framerat
 - `noa.go` y `noa/`: el dibujo de Noa, con pocos triángulos y una textura pequeña, dibujado a 180×320 y ampliado.
   `noa/build.py` genera la malla, la textura, los ojos y las bocas (necesita numpy y Pillow).
 - `ink.go`, `sumi.go` y `sumi_sign.go`: un pincel de contorno irregular y colores planos, Sumi y sus signos de cómic.
+- `styles.go` y `pixels.go`: los estilos. Un personaje dice una vez de qué piezas está hecho, de atrás hacia delante, y
+  cada estilo las dibuja: `flat`, siluetas de un color; `blocks`, triángulos en una imagen pequeña, con luz y textura
+  (PlayStation) o con una paleta corta (8 bits). De momento así están hechas Nela y Vera.
+- `nela.go`: Nela. Los volúmenes de `painter.go` con la actuación de `actor.go`: cráneo, mandíbula, orejas y melena.
+- `vera.go`: Vera, también con volúmenes, y con el pelo y la luz como formas planas. `vera_design.go` dibuja su lámina: cuerpo entero con
+  los brazos abiertos, huesos y manos. `val -character vera design > vera.png` la guarda.
+- `near.go`: brazos, mangas y posturas de las que se ven de cerca, Nela y Vera.
 - `avatar.go` y `avatar_val.json`: poses, muelles y el motor plano de los personajes propios.
 - `mouth.go` y `avatar_lips.json`: una red pequeña, entrenada con voces sintéticas en español, reconoce cada sonido.
 - `avatar_custom.go`, `creator.go` y `creator.html`: el creador de personajes.

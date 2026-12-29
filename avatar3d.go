@@ -12,7 +12,7 @@ import (
 // is loose cloth. Units are those of the drawing.
 
 const (
-	arm3D     = 265.0  // upper arm, and forearm
+	arm3D     = 230.0  // upper arm, and forearm
 	shoulder  = 116.0  // from the middle of the body
 	distance  = 1300.0 // of the camera: the nearer, the more perspective
 	middleX   = 452.0
@@ -51,7 +51,7 @@ type bodyPose struct {
 }
 
 var (
-	armHanging  = armPose{wrist: vec{52, 500, 50}, elbow: vec{.7, 0, -.7}, hand: vec{.02, 1, .12}, palm: vec{-.75, 0, -.65}, shape: "relax"}
+	armHanging  = armPose{wrist: vec{46, 436, 46}, elbow: vec{.7, 0, -.7}, hand: vec{.02, 1, .12}, palm: vec{-.75, 0, -.65}, shape: "relax"}
 	armOnHip    = armPose{wrist: vec{12, 292, 62}, elbow: vec{1, .1, -.25}, hand: vec{-.75, .6, .3}, palm: vec{-.3, .1, -1}, shape: "fold"}
 	armAcross   = armPose{wrist: vec{-150, 226, 178}, elbow: vec{.8, .6, -.1}, hand: vec{-1, .06, .02}, palm: vec{0, .1, -1}, shape: "relax"}
 	armOver     = armPose{wrist: vec{-172, 180, 236}, elbow: vec{.8, .6, -.1}, hand: vec{-1, .12, -.12}, palm: vec{0, .1, -1}, shape: "fold"}
@@ -784,15 +784,15 @@ func capped(line []vec, thick float64) (out []vec, radius []float64) {
 
 // hand is a palm, a thumb and four fingers, the nearest one the last.
 func (r *arm) hand(wrist, lower vec) (parts []*sheet) {
-	const long, plump = 126, 1.25 // wider than the sleeve, and all round shapes
+	const long, plump = 108, 1.42 // wider than the sleeve, and all round shapes
 	g := r.grip(wrist, lower)
-	h := hand{wrist, g.fingers, g.palm, g.thumb, long}
+	h := hand{wrist, g.fingers, g.palm, g.thumb, long, &handSlim}
 	fingers := h.fingers(max(0, min(1, r.now[14]/125)), max(0, min(1, r.now[15]/125)), max(0, min(1, max(r.now[13]/17, r.now[16]-.5))))
 	var line []vec
 	for _, along := range []float64{-.16, -.13, -.05, .10, .30, .50, .70, .85, .95, 1.02, 1.05} {
 		line = append(line, h.at(along, .01+.03*max(0, along), 0))
 	}
-	palm := tube(line, []float64{0, .19 * long, .26 * long, .32 * long, .41 * long, .45 * long, .46 * long, .44 * long, .375 * long, .23 * long, 0}, h.side, 14)
+	palm := tube(line, []float64{0, .19 * long, .26 * long, .31 * long, .37 * long, .40 * long, .42 * long, .41 * long, .35 * long, .22 * long, 0}, h.side, 14)
 	for i, v := range palm.points { // flat
 		palm.points[i] = v.sub(h.palm.times(.55 * v.sub(wrist).dot(h.palm)))
 	}

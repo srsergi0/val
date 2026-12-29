@@ -105,7 +105,7 @@ func TestNoaHandHoldsTogether(t *testing.T) {
 					if err := n.advance("neutral", body, true, mouthSound{level: math.Abs(math.Sin(float64(i) / 14))}); err != nil {
 						t.Fatal(err)
 					}
-					shoulder, elbow, wrist := joints(&n.now)
+					shoulder, elbow, wrist := n.joints(&n.now)
 					if u, f := elbow.sub(shoulder).length(), wrist.sub(elbow).length(); !(math.Abs(u-actUpper) < .01 && math.Abs(f-actFor) < .01) {
 						t.Fatalf("to %s: arm of %.2f and forearm of %.2f", to, u, f)
 					}

@@ -8,12 +8,12 @@ import (
 )
 
 // actor is the acting, without a drawing: where the head, the body and the free arm are, which lips the voice asks for
-// and how the phone in the other hand moves. A character embeds one and only has to say how it is drawn (noa.go, sumi.go).
+// and how the phone in the other hand moves. A character embeds one and only has to say how it is drawn (noa.go, sumi.go, nela.go, vera.go).
 // Units: a shoulder is .42 from the middle; up is y, she looks at +z, and -x is the left of the picture.
 
 const (
-	actHold          = 10 // steps that a pose lasts: twelve in a second
-	actUpper, actFor = .95, .88
+	actHold          = 10       // steps that a pose lasts if nobody says otherwise: twelve in a second
+	actUpper, actFor = .90, .80 // the arm and the forearm of who does not say otherwise
 )
 
 var (
@@ -122,6 +122,7 @@ type actor struct {
 	poses           map[string]actPose
 	t               float64
 	steps           int
+	beat            int                // how many of them a pose lasts: few are fluid, and many jump
 	now, held       [actSprings]spring // held is what is drawn, if a pose lasts more than a picture
 	hand, heldHand  actHand
 	fore, spin      vec // where the forearm goes, and how fast the hand turns
@@ -139,10 +140,12 @@ type actor struct {
 	chosen          string
 	seed            float64
 	palmLong        float64
+	upper, forearm  float64    // how long her bones are
+	build           *handBuild // of her hands; nil is the usual one
 }
 
 func newActor(poses map[string]actPose, lens actLens) actor {
-	n := actor{lens: lens, palmLong: .28, poses: poses, seed: math.Floor(rand.Float64() * 1000), face: "neutral", body: "apatica", blink: 2}
+	n := actor{lens: lens, palmLong: .28, upper: actUpper, forearm: actFor, beat: actHold, poses: poses, seed: math.Floor(rand.Float64() * 1000), face: "neutral", body: "apatica", blink: 2}
 	for i := range n.now {
 		n.now[i].now = n.goal(i)
 	}
@@ -190,16 +193,16 @@ func (n *actor) goal(i int) float64 {
 }
 
 // joints bends the free arm so that the hand gets to its place.
-func joints(now *[actSprings]spring) (from, elbow, wrist vec) {
+func (n *actor) joints(now *[actSprings]spring) (from, elbow, wrist vec) {
 	get := func(i int) vec { return vec{now[i].now, now[i+1].now, now[i+2].now} }
 	from = actShoulder[1]
 	reach := get(actWrist).sub(from)
 	way := reach.unit(vec{0, -1, 0})
-	long := max(.35, min(.995*(actUpper+actFor), reach.length()))
-	along := (long*long + actUpper*actUpper - actFor*actFor) / (2 * long)
+	long := max(.35, min(.995*(n.upper+n.forearm), reach.length()))
+	along := (long*long + n.upper*n.upper - n.forearm*n.forearm) / (2 * long)
 	side := get(actWrist + 3)
 	side = side.sub(way.times(side.dot(way))).unit(vec{1, 0, 0})
-	elbow = from.add(way.times(along)).add(side.times(math.Sqrt(max(0, actUpper*actUpper-along*along))))
+	elbow = from.add(way.times(along)).add(side.times(math.Sqrt(max(0, n.upper*n.upper-along*along))))
 	return from, elbow, from.add(way.times(long))
 }
 
@@ -249,7 +252,7 @@ func (n *actor) turnHand() {
 	if pose.move != nil {
 		of = pose.move(n.t - n.bodySince)
 	}
-	from, elbow, wrist := joints(&n.now)
+	from, elbow, wrist := n.joints(&n.now)
 	upper, fore := elbow.sub(from).unit(vec{0, -1, 0}), wrist.sub(elbow).unit(vec{0, -1, 0})
 	goal := actHand{pose.along.add(of[1]).unit(fore), pose.palm.add(of[2])}.inReach(upper, fore)
 	if n.fore == (vec{}) {
@@ -337,7 +340,7 @@ func (n *actor) advance(face, body string, talking bool, voice mouthSound) error
 	}
 	n.turnHand()
 	n.speak(talking, voice)
-	if n.steps%actHold == 0 {
+	if n.steps%n.beat == 0 {
 		n.held, n.heldHand = n.now, n.hand
 		n.shut = 0
 		switch age := n.t - n.blink; {
@@ -482,9 +485,9 @@ func (n *actor) project(view actView) func(p vec) (x, y, far float64) {
 
 // freeHand is the one that does not hold the phone, as it is drawn.
 func (n *actor) freeHand() (hand, [5]finger) {
-	_, _, wrist := joints(&n.held)
+	_, _, wrist := n.joints(&n.held)
 	amount := func(i int) float64 { return max(0, min(1, n.held[i].now)) }
 	along, palm := n.heldHand.along, n.heldHand.palm
-	h := hand{wrist, along, palm, palm.cross(along), n.palmLong} // a left one: the thumb is towards her
+	h := hand{wrist, along, palm, palm.cross(along), n.palmLong, n.build} // a left one: the thumb is towards her
 	return h, h.fingers(amount(actIndex), amount(actRest), amount(actSpread))
 }

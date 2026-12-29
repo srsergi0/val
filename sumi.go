@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"image"
 	"maps"
 	"math"
@@ -32,6 +31,8 @@ var (
 	sumiDark   = ink(0xa8161f)
 	sumiTongue = ink(0xff8d86)
 )
+
+var sumiHand = handInk{line: sumiInk, skin: sumiSkin, crease: sumiPink, nail: sumiRed, wrist: .080}
 
 // sumiFace is what a face changes. Lengths are parts of the size of an eye.
 type sumiFace struct {
@@ -103,6 +104,8 @@ func newSumi() (*sumi, error) {
 	poses["explica"] = open
 	// The phone is as far as her arm reaches, a little above the eyes and looking down.
 	s := &sumi{actor: newActor(poses, actLens{at: vec{.04, 5.19, 2}, tilt: .2}), pen: newPen(360, 640), felt: "neutral", since: -9}
+	s.build = &handSlim
+	s.upper, s.forearm = .86, .76
 	s.palmLong = .30 // everything of hers is larger than in life but the body
 	s.wall, s.lips = sumiFaces["neutral"].wall, sumiFaces["neutral"].mouth
 	s.was = s.wall
@@ -223,8 +226,8 @@ func (s *sumi) draw() {
 
 	s.drawHead(fillHead, lineHead, bothHead)
 	var wrist vec
-	from, elbow, wrist = joints(&s.held)
-	s.drawArm(see, from.add(vec{0, -.14, 0}), elbow, wrist, s.drawHand(see))
+	from, elbow, wrist = s.joints(&s.held)
+	s.drawArm(see, from.add(vec{0, -.14, 0}), elbow, wrist, s.inkHand(&s.actor, sumiHand, see))
 	s.drawSign(seeHead)
 }
 
@@ -524,7 +527,7 @@ func (s *sumi) sleeve(see func(vec) (point, float64), from, to vec, end float64,
 }
 
 // drawArm draws a bare arm with its sleeve. The hand comes in two parts: what surrounds it, and the hand.
-func (s *sumi) drawArm(see func(vec) (point, float64), from, elbow, wrist vec, hand *sumiHand) {
+func (s *sumi) drawArm(see func(vec) (point, float64), from, elbow, wrist vec, hand *drawnHand) {
 	thick := func(line []vec, radius []float64, more float64) {
 		var at [5]point
 		var size [5]float64
@@ -565,138 +568,13 @@ func (s *sumi) drawArm(see func(vec) (point, float64), from, elbow, wrist vec, h
 	if hand == nil {
 		return
 	}
-	fore, thin := []vec{elbow, elbow.to(wrist, .3), elbow.to(wrist, .7), wrist}, []float64{.104, .114, .094, sumiWrist}
-	thick([]vec{elbow.to(wrist, .16), fore[1], fore[2], wrist}, []float64{.108, .114, .094, sumiWrist}, 4)
+	fore, thin := []vec{elbow, elbow.to(wrist, .3), elbow.to(wrist, .7), wrist}, []float64{.104, .114, .094, sumiHand.wrist}
+	thick([]vec{elbow.to(wrist, .16), fore[1], fore[2], wrist}, []float64{.108, .114, .094, sumiHand.wrist}, 4)
 	hand.around()
 	s.paint(s.frame, sumiInk)
 	thick(fore, thin, 0)
 	s.paint(s.frame, sumiSkin)
 	hand.draw()
-}
-
-// sumiHand is the free hand ready to be drawn: its outline goes together with the one of the arm.
-type sumiHand struct{ around, draw func() }
-
-const sumiWrist = .080 // half of its thickness
-
-func (s *sumi) drawHand(see func(vec) (point, float64)) *sumiHand {
-	h, fingers := s.freeHand()
-	type bone struct {
-		line  [7]point // one more between each two joints
-		thick [7]float64
-		far   float64
-	}
-	var bones [5]bone
-	for i, f := range fingers {
-		b := &bones[i]
-		for k := range b.line {
-			p, thick := f.line[k/2], f.thick[k/2]
-			if k%2 == 1 {
-				p, thick = p.to(f.line[k/2+1], .5), (thick+f.thick[k/2+1])/2
-			}
-			q, size := see(p)
-			b.line[k], b.thick[k] = q, thick*size
-			b.far += size
-		}
-	}
-	at := func(along, side, out float64) point { q, _ := see(h.at(along, side, out)); return q }
-	_, size := see(h.at(.5, 0, 0))
-	size *= h.long
-	_, elbow, wrist := joints(&s.held)
-	facing := s.lens.at.sub(h.at(.5, 0, 0)).unit(vec{}).dot(h.palm) // more than 0 if the palm is seen
-
-	// The palm is one flat shape, from the wrist to the knuckles, and its outline is what surrounds it from any side.
-	rings := [6]struct{ along, side, half float64 }{{.02, 0, .27}, {.20, .02, .33}, {.45, .01, .385}, {.70, 0, .40}, {.88, .01, .385}, {.97, .03, .30}}
-	palm := func(more float64) {
-		var points []point
-		for _, ring := range rings {
-			for k := range 10 {
-				sin, cos := math.Sincos(2 * math.Pi * float64(k) / 10)
-				points = append(points, at(ring.along, ring.side+ring.half*cos, .15*sin))
-			}
-		}
-		points = hull(points)
-		s.shape(points)
-		if more > 0 {
-			s.limb(append(points, points[0]), func(int) float64 { return more })
-		}
-		for i := range 4 {
-			s.round(bones[i].line[0], bones[i].thick[0]+more)
-		}
-		a, _ := see(elbow.to(wrist, .9))
-		s.limb([]point{a, at(0, 0, 0), at(.3, 0, 0)}, func(k int) float64 { return [3]float64{sumiWrist * size / h.long, .26 * size, .30 * size}[k] + more })
-		s.limb([]point{at(.16, .14, .03), bones[4].line[1], bones[4].line[2]}, func(k int) float64 { return (.19-.029*float64(k))*size + more })
-	}
-	web := func() { // the skin between the thumb and the hand
-		s.shape([]point{at(.15, .2, .02), bones[4].line[2], at(.68, .42, .02), at(.85, .33, 0), at(.5, .1, 0)})
-	}
-	around := func() {
-		palm(4)
-		for i := range bones {
-			b := &bones[i]
-			s.limb(b.line[:], func(k int) float64 { return b.thick[k] + 4 })
-		}
-	}
-	return &sumiHand{around, func() {
-		away := fingers[1].folded // of the palm, what is seen
-		order := []int{0, 1, 2, 3, 4}
-		slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(bones[a].far, bones[b].far) })
-		// A folded finger is on the side of the palm: behind the hand when its back is what is seen.
-		behind := func(i int) bool { return facing < 0 && (fingers[i].folded > .5 || i == 4 && away > .5) }
-		for _, i := range order {
-			if behind(i) {
-				b := &bones[i]
-				s.limb(b.line[:], func(k int) float64 { return b.thick[k] + 1.7 })
-				s.paint(s.frame, sumiInk)
-				s.limb(b.line[:], func(k int) float64 { return b.thick[k] })
-				s.paint(s.frame, sumiSkin)
-			}
-		}
-		palm(0)
-		s.paint(s.frame, sumiSkin)
-		web()
-		s.paint(s.frame, sumiSkin)
-		if facing > .35 && away < .5 {
-			s.stroke([]point{at(.86, .30, .12), at(.60, .16, .12), at(.34, .10, .12), at(.12, .13, .12)}, false, 3, .5, sumiPink)
-			s.stroke([]point{at(.70, -.36, .12), at(.66, -.10, .12), at(.76, .12, .12)}, false, 3, .5, sumiPink)
-		}
-		if facing > 0 && away > .5 { // the thumb closes over the others
-			order = []int{3, 2, 1, 0, 4}
-		}
-		for _, i := range order {
-			if behind(i) {
-				continue
-			}
-			b, f := &bones[i], fingers[i]
-			first := 1 // the line that tells it from the others starts where it leaves the palm
-			if i == 4 {
-				first = 3
-				if f.line[2].sub(h.at(0, 0, 0)).dot(h.palm) > .3*h.long { // closed over the fingers
-					first = 2
-				}
-			}
-			s.limb(b.line[first:], func(k int) float64 { return b.thick[k+first] + 1.7 })
-			s.paint(s.frame, sumiInk)
-			s.limb(b.line[max(0, first-1):], func(k int) float64 { return b.thick[k+max(0, first-1)] })
-			s.paint(s.frame, sumiSkin)
-			// The nail lies on the back of the finger, with skin around it.
-			way := f.line[3].sub(f.line[2]).unit(h.along)
-			back := h.back(way)
-			if i == 4 {
-				back = h.palm.times(-.7).to(h.palm, max(0, 2*away-1)).add(h.side.times(.7))
-				back = back.sub(way.times(back.dot(way))).unit(h.side)
-			}
-			if back[2] < .25 {
-				continue
-			}
-			var nail [2]point
-			for k, t := range [2]float64{.55, .98} {
-				nail[k], _ = see(f.line[2].to(f.line[3], t).add(back.times(.45 * f.thick[3])))
-			}
-			s.limb(nail[:], func(int) float64 { return .58 * b.thick[6] })
-			s.paint(s.frame, sumiRed)
-		}
-	}}
 }
 
 // drawWall paints the colour of the moment. A new one opens from behind her, like a drop that falls on the paper.

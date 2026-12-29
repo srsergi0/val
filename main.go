@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"image/png"
 	"io"
 	"net"
 	"net/http"
@@ -71,10 +72,10 @@ func describe(custom *avatarCustom, out io.Writer) error {
 
 func main() {
 	folder, _ := os.UserConfigDir()
-	path := flag.String("character", filepath.Join(folder, "val", "avatar.json"), "val, cora, noa, sumi or the file of your own; without it, Val")
+	path := flag.String("character", filepath.Join(folder, "val", "avatar.json"), "val, cora, noa, sumi, nela, nela-psx, nela-8bits, vera or the file of your own; without it, Val")
 	port := flag.Int("port", 0, "of the creator; 0 takes a free one")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: val [-character name or file] describe | run | creator\nSee README.md.")
+		fmt.Fprintln(os.Stderr, "usage: val [-character name or file] describe | run | creator | design\nSee README.md.")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -97,6 +98,16 @@ func start(command, path string, port int) error {
 		token := rand.Text()
 		fmt.Printf("Open http://%s/creator#%s\nThe character is saved in %s\n", listener.Addr(), token, path)
 		return http.Serve(listener, creator(path, token))
+	}
+	if command == "design" {
+		if path != "vera" {
+			return fmt.Errorf("only vera has a sheet of her design")
+		}
+		sheet, err := veraDesign()
+		if err != nil {
+			return err
+		}
+		return png.Encode(os.Stdout, sheet)
 	}
 	if command != "describe" && command != "run" {
 		flag.Usage()

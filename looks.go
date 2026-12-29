@@ -93,4 +93,15 @@ var characters = map[string]*avatarCustom{
 		Manner: "a woman of 25, sly and unhurried, who had already guessed what you were going to ask: short sentences, teasing but loyal, and serious as soon as it matters"},
 	"sumi": {Name: "Sumi", other: func() (character, error) { return newSumi() },
 		Manner: "a woman of 25, deadpan and laconic: few words, dry jokes said with a straight face, and a tenderness that slips out when it matters"},
+	"vera": {Name: "Vera", other: func() (character, error) { return newVera() },
+		Manner: "an executive secretary of 28 who has everything under control: warm and clear, she gets to the point, repeats names, dates and amounts to make sure, always says what happens next, and has a light touch of humour"},
+	"nela":       nelaIn(func() canvas { return newFlat() }, 5),
+	"nela-psx":   nelaIn(func() canvas { return newBlocks(2, 10, 7, nil) }, actHold),
+	"nela-8bits": nelaIn(func() canvas { return newBlocks(4, 26, 10, nelaPalette) }, 15),
+}
+
+// nelaIn is Nela in one of the styles: only the drawing and the rhythm of her poses change.
+func nelaIn(style func() canvas, beat int) *avatarCustom {
+	return &avatarCustom{Name: "Nela", other: func() (character, error) { return newNela(style(), beat) },
+		Manner: "a born listener, as her ears say: serene and curious, she repeats in few words what matters of what she heard, asks one good question at a time, and is amused by small things"}
 }
