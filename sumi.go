@@ -85,6 +85,11 @@ type sumi struct {
 	felt      string // the face drawn, and since when
 	since     float64
 	flat      []point
+
+	room    *room
+	shade   *image.RGBA // the room alone: how much is left at each place of the colour of the wall
+	still   *image.RGBA // the wall and the room, if the camera does not move
+	stillOf uint32      // the colour of still
 }
 
 func newSumi() (*sumi, error) {
@@ -109,6 +114,8 @@ func newSumi() (*sumi, error) {
 	s.palmLong = .30 // everything of hers is larger than in life but the body
 	s.wall, s.lips = sumiFaces["neutral"].wall, sumiFaces["neutral"].mouth
 	s.was = s.wall
+	s.room = newRoom(roomSumi)
+	s.shade, s.still = image.NewRGBA(s.frame.Bounds()), image.NewRGBA(s.frame.Bounds())
 	return s, nil
 }
 
@@ -192,7 +199,7 @@ func (s *sumi) draw() {
 	seeRoom, _, _, _ := s.tools(project)
 	s.begin(float64(s.steps / 20))
 
-	s.drawWall(see, seeHead)
+	s.drawWall(see, seeHead, view.behind(sumiZoom))
 
 	// The hair behind, with the bun and the brush that holds it.
 	bun := func(p vec) vec { return s.onHead(p.add(vec{.25 * s.held[actLoose+2].now, 0, 0})) }
@@ -581,24 +588,26 @@ func (s *sumi) drawArm(see func(vec) (point, float64), from, elbow, wrist vec, h
 }
 
 // drawWall paints the colour of the moment. A new one opens from behind her, like a drop that falls on the paper.
-func (s *sumi) drawWall(see, seeHead func(vec) (point, float64)) {
+func (s *sumi) drawWall(see, seeHead func(vec) (point, float64), behind matrix) {
 	age := s.t - s.since
 	colour := s.wall
 	if age < .4 {
 		colour = s.was
 	}
 	c := ink(colour)
-	for i := 0; i < len(s.frame.Pix); i += 4 {
-		if i < s.frame.Stride {
-			s.frame.Pix[i], s.frame.Pix[i+1], s.frame.Pix[i+2], s.frame.Pix[i+3] = c[0], c[1], c[2], 255
-		} else {
-			copy(s.frame.Pix[i:], s.frame.Pix[:i])
-			i += i - 4
+	tint := func(left [3]byte) [3]byte {
+		for i := range left {
+			left[i] = byte(int(c[i]) * int(left[i]) / 255)
 		}
+		return left
 	}
-	if age < .4 && s.was != s.wall {
+	switch {
+	case age < .4 && s.was != s.wall:
+		w, h := float64(s.w), float64(s.h)
+		s.shape([]point{{0, 0}, {w, 0}, {w, h}, {0, h}})
+		s.paint(s.frame, c)
 		at, _ := see(vec{0, 5.3, 0})
-		r := max(640, .75*float64(s.w)) * math.Pow(age/.4, 1.4)
+		r := max(640, .75*w) * math.Pow(age/.4, 1.4)
 		var drop [28]point
 		for i := range drop {
 			sin, cos := math.Sincos(2 * math.Pi * float64(i) / float64(len(drop)))
@@ -606,6 +615,20 @@ func (s *sumi) drawWall(see, seeHead func(vec) (point, float64)) {
 			drop[i] = point{at[0] + k*cos, at[1] + k*sin}
 		}
 		s.fill(drop[:], ink(s.wall))
+		s.room.draw(s.brush, s.shade, behind, nil) // over both colours
+		for i, left := range s.shade.Pix {
+			if left != 255 {
+				s.frame.Pix[i] = byte(int(s.frame.Pix[i]) * int(left) / 255)
+			}
+		}
+	case !lying():
+		s.room.draw(s.brush, s.frame, behind, tint)
+	default:
+		if s.stillOf != colour {
+			s.room.draw(s.brush, s.still, behind, tint)
+			s.stillOf = colour
+		}
+		copy(s.frame.Pix, s.still.Pix)
 	}
 	// Her shadow, hard as in a poster.
 	shadow := func(see func(vec) (point, float64), line []vec, at place) {

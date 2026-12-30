@@ -245,7 +245,7 @@ func (n *nela) draw() {
 		t -= float64(n.steps%n.beat) * avatarStep
 	}
 	view := n.view(t)
-	n.begin(n.project(view), nelaZoom, nelaWall)
+	n.begin(n.project(view), nelaZoom, nelaWall, view)
 	body := func(p vec) vec { return n.onBody(p, n.held[actShoulders].now) }
 	head := func(p vec) vec { return n.onBody(n.onHead(p), 0) }
 	hair := func(p vec) vec { return n.onBody(n.onHair(p), 0) }

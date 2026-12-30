@@ -13,6 +13,7 @@ var avatarCora []byte
 
 type look struct {
 	face []byte // what it changes of avatar_val.json
+	room func(*room)
 	zoom float64
 
 	// What goes behind or on a side is darker, which is all the shading there is.
@@ -38,7 +39,7 @@ type look struct {
 }
 
 var lookVal = &look{
-	zoom:     .32,
+	room: roomVal, zoom: .32,
 	skinTint: rgb(0xfcbc9e), skinSide: rgb(0xf5a88b), neckTint: rgb(0xe99a80), noseTint: rgb(0xee8377), handTint: rgb(0xf9b498), handLine: rgb(0xe08f75),
 	hairTint: rgb(0xe65c2a), hairSide: rgb(0xd65222), hairBack: rgb(0xb8431b),
 	clothTint: rgb(0x1f3f7c), clothLine: rgb(0x162d60), clothNear: rgb(0x264a8d), clothInner: rgb(0x12244d), collarTint: rgb(0x19346b),
@@ -62,7 +63,7 @@ var lookVal = &look{
 
 // Cora's hair is a speech balloon: round, with a point.
 var lookCora = &look{
-	face: avatarCora, zoom: .32,
+	face: avatarCora, room: roomCora, zoom: .32,
 	skinTint: rgb(0xfcbc9e), skinSide: rgb(0xf5a88b), neckTint: rgb(0xe99a80), noseTint: rgb(0xee8377), handTint: rgb(0xf9b498), handLine: rgb(0xe08f75),
 	hairTint: rgb(0xf0452c), hairSide: rgb(0xe03c25), hairBack: rgb(0xd23520),
 	clothTint: rgb(0x6a1236), clothLine: rgb(0x5a0e2d), clothNear: rgb(0x7a1842), clothInner: rgb(0x5a0e2d), collarTint: rgb(0x600f30),
@@ -95,6 +96,6 @@ var characters = map[string]*avatarCustom{
 		Manner: "a woman of 25, deadpan and laconic: few words, dry jokes said with a straight face, and a tenderness that slips out when it matters"},
 	"vera": {Name: "Vera", other: func() (character, error) { return newVera() },
 		Manner: "an executive secretary of 28 who has everything under control: warm and clear, she gets to the point, repeats names, dates and amounts to make sure, always says what happens next, and has a light touch of humour"},
-	"nela": {Name: "Nela", other: func() (character, error) { return newNela(newFlat(), 5) },
+	"nela": {Name: "Nela", other: func() (character, error) { return newNela(newFlatIn(roomNela), 5) },
 		Manner: "a born listener, as her ears say: serene and curious, she repeats in few words what matters of what she heard, asks one good question at a time, and is amused by small things"},
 }

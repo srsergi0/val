@@ -10,7 +10,7 @@ import (
 type canvas interface {
 	// begin starts a picture. project is the one of the actor, and zoom the pixels of one unit seen from one unit
 	// away in a picture of 640 pixels high.
-	begin(project func(vec) (x, y, far float64), zoom float64, wall tint)
+	begin(project func(vec) (x, y, far float64), zoom float64, wall tint, view actView)
 	solid(m *sheet, at func(vec) vec, c tint, inside bool)
 	hem(m *sheet, rows int, at func(vec) vec, c tint) // a line under the last rows of a solid that has its own colour
 	ball(at vec, r float64, c tint)
@@ -41,9 +41,20 @@ type flat struct {
 	*pen
 	solids painter
 	see    func(vec) (point, float64)
+	room   *room       // behind everything, instead of a wall of one colour; nil without one
+	still  *image.RGBA // the room, already painted, if the camera does not move
 }
 
 func newFlat() *flat { return newFlatOf(screenWide, screenHigh) }
+
+func newFlatIn(furnish func(*room)) *flat {
+	f := newFlat()
+	f.room = newRoom(furnish)
+	if lying() {
+		f.still = f.room.painted()
+	}
+	return f
+}
 
 func newFlatOf(w, h int) *flat {
 	f := &flat{pen: newPen(w, h)}
@@ -55,12 +66,20 @@ func (f *flat) end() {}
 
 func (f *flat) screen() *image.RGBA { return f.frame }
 
-func (f *flat) begin(project func(vec) (x, y, far float64), zoom float64, wall tint) {
+func (f *flat) begin(project func(vec) (x, y, far float64), zoom float64, wall tint, view actView) {
 	f.pen.begin(0)
 	middle := point{float64(f.w) / 2, float64(f.h) / 2}
 	f.see = func(p vec) (point, float64) {
 		x, y, far := project(p)
 		return point{middle[0] + x*zoom, middle[1] - y*zoom}, zoom / max(.3, far)
+	}
+	switch {
+	case f.still != nil:
+		copy(f.frame.Pix, f.still.Pix)
+		return
+	case f.room != nil:
+		f.room.draw(f.brush, f.frame, view.behind(zoom), nil)
+		return
 	}
 	c := wall.bytes()
 	for i := 0; i < len(f.frame.Pix); i += 4 {

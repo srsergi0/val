@@ -154,7 +154,7 @@ type avatar3D struct {
 	takeSince       float64
 	takeUntil       float64
 	sway            vec // of the hand that holds the phone: right, down and turn
-	room            []*avatarPart
+	room            *room
 	pan             float64 // the phone follows the head, so as not to cut it
 	quiet           float64 // seconds of silence between words
 	idle            int     // the small thing it does while it waits
@@ -248,12 +248,10 @@ func newAvatar3D(a *avatar, l *look) *avatar3D {
 	if lying() {
 		s.arms[1].now = armHanging.numbers()
 	}
-	for _, p := range a.Parts {
-		if p.In == "screen" {
-			s.room = append(s.room, p)
-		}
+	s.room = newRoom(l.room)
+	if lying() {
+		a.background = s.room.painted()
 	}
-	a.fill(a.background, s.room[0], matrix{1, 0, 0, 1, 0, 0}) // the wall is the same everywhere
 
 	// tower is a solid with a more or less boxy outline seen from above, given from top to bottom.
 	tower := func(sides int, x, z, power float64, rows ...[3]float64) *sheet {
@@ -500,15 +498,12 @@ func (s *avatar3D) draw(a *avatar) {
 	poses := a.posed()
 	onHead, onBody, onHip := s.places(a, poses["head"].v, poses["body"].v)
 	s.head = onHead
-	copy(a.frame.Pix, a.background.Pix)
-	middle := point{float64(a.Size[0]) / 2, float64(a.Size[1]) / 2}
-	sin, cos := math.Sincos(s.sway[2] * math.Pi / 180)
-	if !lying() {
-		sin, cos = 1.13*sin, 1.13*cos // something is left over at the edges for when it moves
-	}
-	room := matrix{cos, sin, -sin, cos, middle[0] + s.sway[0] - cos*middle[0] + sin*middle[1], middle[1] + s.sway[1] - sin*middle[0] - cos*middle[1]}
-	for _, p := range s.room[1:] {
-		a.fill(a.frame, p, room)
+	if lying() {
+		copy(a.frame.Pix, a.background.Pix)
+	} else {
+		middle := point{float64(a.Size[0]) / 2, float64(a.Size[1]) / 2}
+		sin, cos := math.Sincos(s.sway[2] * math.Pi / 180)
+		s.room.draw(a.brush, a.frame, matrix{cos, sin, -sin, cos, middle[0] + s.sway[0] - cos*middle[0] + sin*middle[1], middle[1] + s.sway[1] - sin*middle[0] - cos*middle[1]}, nil)
 	}
 
 	s.hair.place(onHead)

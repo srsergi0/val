@@ -92,7 +92,7 @@ func (b *blocks) colour(c tint) paint {
 	return p
 }
 
-func (b *blocks) begin(project func(vec) (x, y, far float64), zoom float64, wall tint) {
+func (b *blocks) begin(project func(vec) (x, y, far float64), zoom float64, wall tint, _ actView) {
 	b.project, b.zoom, b.things, b.layer = project, zoom/float64(b.scale), append(b.things[:0], paint{}), 0
 	low, high := wall.mix(rgb(0x6f7fa8), .42), wall.mix(rgb(0xb9c6e6), .25)
 	plain := b.nearest(wall.mix(low, .5))

@@ -272,30 +272,17 @@ func (n *noa) triangle(i, j, k int) {
 	}
 }
 
-// paintRoom paints a wall with the light of a window, larger than the picture.
+// paintRoom paints the room with its lights, larger than the picture.
 func (n *noa) paintRoom() {
 	wide, high := n.wide+2*roomEdge, noaHigh+2*roomEdge
 	n.room = make([]int32, 3*wide*high)
+	room, flat := newRoom(roomNoa), image.NewRGBA(image.Rect(0, 0, wide, high))
+	room.draw(newBrush(wide, high), flat, matrix{.5, 0, 0, .5, roomEdge, roomEdge}, nil)
 	for y := range high {
 		for x := range wide {
-			u, v := (float64(x-roomEdge)-float64(n.wide-standingWide/2)/2)/(standingWide/2), float64(y-roomEdge)/noaHigh
-			if lying() { // there is room for more windows
-				const every = 1.05
-				u -= every * math.Round((u-.3)/every)
-			}
-			light := .55 + .5*math.Exp(-5*(u-.3)*(u-.3)-4*(v-.32)*(v-.32))
-			colour := vec{92, 84, 78}
-			across := (u - .12*v - .08) / .54
-			switch {
-			case v > .86:
-				colour, light = vec{58, 44, 42}, .9*light
-			case v > .835:
-				colour = vec{48, 36, 38}
-			case across > 0 && across < 1 && v > .08 && v < .7 && math.Abs(across-.5) >= .018 && math.Abs(v-.38) >= .008:
-				colour = vec{134, 112, 84}
-			}
+			light := room.light(2*float64(x-roomEdge), 2*float64(y-roomEdge))
 			for c := range 3 {
-				n.room[3*(y*wide+x)+c] = int32(colour[c] * light)
+				n.room[3*(y*wide+x)+c] = int32(min(251, float64(flat.Pix[y*flat.Stride+4*x+c])*light[c])) // the dither adds 3
 			}
 		}
 	}

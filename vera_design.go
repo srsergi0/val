@@ -63,7 +63,7 @@ func veraStanding(wide, high int, middle vec, zoom float64) (*vera, error) {
 	v.held[actWrist+4].now = -1
 	v.held[actSpread].now = .55
 	v.heldHand = actHand{along: vec{1}, palm: vec{0, 0, 1}}
-	v.flat.begin(func(p vec) (x, y, far float64) { return p[0] - middle[0], p[1] - middle[1], 1 }, zoom, veraWall)
+	v.flat.begin(func(p vec) (x, y, far float64) { return p[0] - middle[0], p[1] - middle[1], 1 }, zoom, veraWall, actView{})
 	return v, nil
 }
 

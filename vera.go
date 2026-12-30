@@ -86,7 +86,7 @@ func newVera() (*vera, error) {
 		pose.wrist = wrist
 		poses[name] = pose
 	}
-	v := &vera{actor: newActor(poses, actLens{at: vec{.03, 5.10, 2.4}, tilt: .15}), flat: newFlat(), lips: veraFaces["neutral"].mouth}
+	v := &vera{actor: newActor(poses, actLens{at: vec{.03, 5.10, 2.4}, tilt: .15}), flat: newFlatIn(roomVera), lips: veraFaces["neutral"].mouth}
 	v.beat, v.palmLong, v.build = 5, .25, &handSlim
 	v.upper, v.forearm = .80, .72 // with the hand, as far from tip to tip as she is tall
 	v.turnHand()
@@ -275,7 +275,7 @@ func (v *vera) curve(colour [3]byte, points ...vec) {
 
 func (v *vera) draw() {
 	view := v.view(v.t)
-	v.flat.begin(v.project(view), veraZoom, veraWall)
+	v.flat.begin(v.project(view), veraZoom, veraWall, view)
 	v.dress(func(body func(vec) vec) {
 		v.holding(v.flat, veraFar, body(vec{-.45, 4.30, .0}), view)
 	})
