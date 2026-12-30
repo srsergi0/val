@@ -10,10 +10,11 @@ func TestRoomMargin(t *testing.T) {
 	sumi, _ := newSumi()
 	nela, _ := newNela(newFlat(), 5)
 	vera, _ := newVera()
+	mora, _ := newMora()
 	for name, c := range map[string]struct {
 		*actor
 		zoom float64
-	}{"sumi": {&sumi.actor, sumiZoom}, "nela": {&nela.actor, nelaZoom}, "vera": {&vera.actor, veraZoom}} {
+	}{"sumi": {&sumi.actor, sumiZoom}, "nela": {&nela.actor, nelaZoom}, "vera": {&vera.actor, veraZoom}, "mora": {&mora.actor, veraZoom}} {
 		c.speaks = 1
 		most := 0.0
 		for i := range 14400 {

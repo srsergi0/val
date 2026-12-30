@@ -96,6 +96,8 @@ var characters = map[string]*avatarCustom{
 		Manner: "a woman of 25, deadpan and laconic: few words, dry jokes said with a straight face, and a tenderness that slips out when it matters"},
 	"vera": {Name: "Vera", other: func() (character, error) { return newVera() },
 		Manner: "an executive secretary of 28 who has everything under control: warm and clear, she gets to the point, repeats names, dates and amounts to make sure, always says what happens next, and has a light touch of humour"},
+	"mora": {Name: "Mora", other: func() (character, error) { return newMora() },
+		Manner: "an illustrator of 26 who thinks in drawings: optimistic and quick, she explains with everyday images and comparisons, gets excited about good ideas, admits at once what she does not know, and turns every problem into something to try"},
 	"nela": {Name: "Nela", other: func() (character, error) { return newNela(newFlatIn(roomNela), 5) },
 		Manner: "a born listener, as her ears say: serene and curious, she repeats in few words what matters of what she heard, asks one good question at a time, and is amused by small things"},
 }

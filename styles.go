@@ -75,9 +75,11 @@ func (f *flat) begin(project func(vec) (x, y, far float64), zoom float64, wall t
 	}
 	switch {
 	case f.still != nil:
+		f.room.repaint(f.brush, f.still)
 		copy(f.frame.Pix, f.still.Pix)
 		return
 	case f.room != nil:
+		f.room.refresh()
 		f.room.draw(f.brush, f.frame, view.behind(zoom), nil)
 		return
 	}
@@ -121,8 +123,10 @@ func (f *flat) limb(line []vec, radius []float64, c, fold tint) {
 		places, thick = append(places, q), append(thick, size*radius[i])
 	}
 	// The line around it grows from nothing: at the shoulder the arm and the body are one.
-	f.pen.limb(places, func(i int) float64 { return thick[i] - 1 + 2.6*smooth((float64(i)-2)/5) })
-	f.paint(f.frame, fold.bytes())
+	if fold != c {
+		f.pen.limb(places, func(i int) float64 { return min(1.3*thick[i], thick[i]-1+2.6*smooth((float64(i)-2)/5)) })
+		f.paint(f.frame, fold.bytes())
+	}
 	f.pen.limb(places, func(i int) float64 { return thick[i] })
 	f.paint(f.frame, c.bytes())
 }

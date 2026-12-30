@@ -32,20 +32,19 @@ type finger struct {
 
 // handBuild is the size of each bone, in palms. The index finger is the first one, and the thumb goes apart.
 type handBuild struct {
-	knuckles  [4]vec // towards the fingers, towards the thumb, and out of the palm when it closes: there the palm bends too
-	long      [4]float64
-	thick     [4]float64    // half of it
-	apart     [4][2]float64 // together and spread, in radians
-	thinner   [4]float64    // at each joint
-	bones     [3]float64    // the parts of a finger
-	thumb     [4]float64    // half of its thickness
-	open      [4]vec
-	loose     [4]vec
-	fist      [4]vec
-	palm      [6][3]float64 // of its outline: how far from the wrist, its middle and half of its width
-	heel      [2]float64    // half of the width of the palm at the wrist and in its middle
-	thumbBase float64
-	webbed    bool // with the skin that joins the fingers where they start
+	knuckles [4]vec // towards the fingers, towards the thumb, and out of the palm when it closes: there the palm bends too
+	long     [4]float64
+	thick    [4]float64    // half of it
+	apart    [4][2]float64 // together and spread, in radians
+	thinner  [4]float64    // at each joint
+	bones    [3]float64    // the parts of a finger
+	thumb    [4]float64    // half of its thickness
+	open     [4]vec
+	loose    [4]vec
+	fist     [4]vec
+	palm     [6][3]float64 // of its outline: how far from the wrist, its middle and half of its width
+	heel     [2]float64    // half of the width and of the thickness of the wrist
+	webbed   bool          // with the skin that joins the fingers where they start
 }
 
 var handUsual = handBuild{
@@ -60,13 +59,14 @@ var handUsual = handBuild{
 	loose:    [4]vec{{.12, .17, .04}, {.46, .40, .14}, {.76, .49, .19}, {1.00, .50, .20}},
 	fist:     [4]vec{{.12, .17, .05}, {.44, .38, .22}, {.67, .32, .46}, {.80, .04, .58}},
 	palm:     [6][3]float64{{.02, 0, .27}, {.20, .02, .33}, {.45, .01, .385}, {.70, 0, .40}, {.88, .01, .385}, {.97, .03, .30}},
-	heel:     [2]float64{.26, .30}, thumbBase: .19,
+	heel:     [2]float64{.30, .24},
 }
 
 // handSlim has the measures of the bones of a woman: the middle finger is as long as the palm, the index finger is a
-// little shorter than the ring one, and each bone is shorter than the one before.
+// little shorter than the ring one, and each bone is shorter than the one before. Leonardo's man is ten hands or 24
+// palms high, so a palm is .42 of its hand from side to side; and a wrist is three quarters of a palm.
 var handSlim = handBuild{
-	knuckles: [4]vec{{.97, .275, 0}, {1, .09, 0}, {.96, -.095, .05}, {.87, -.265, .13}},
+	knuckles: [4]vec{{.97, .300, 0}, {1, .10, 0}, {.96, -.100, .05}, {.87, -.290, .13}},
 	long:     [4]float64{.88, .98, .91, .71},
 	thick:    [4]float64{.100, .104, .098, .085},
 	apart:    [4][2]float64{{.03, .20}, {0, .02}, {-.03, -.15}, {-.07, -.36}},
@@ -76,8 +76,8 @@ var handSlim = handBuild{
 	open:     [4]vec{{.10, .15, .03}, {.38, .37, .08}, {.64, .58, .10}, {.84, .73, .09}},
 	loose:    [4]vec{{.10, .15, .04}, {.43, .33, .13}, {.76, .41, .17}, {1.00, .43, .17}},
 	fist:     [4]vec{{.10, .15, .05}, {.42, .33, .21}, {.68, .28, .42}, {.82, .02, .52}},
-	palm:     [6][3]float64{{.02, 0, .22}, {.20, .01, .275}, {.45, .005, .33}, {.70, 0, .360}, {.88, .005, .352}, {.98, .02, .29}},
-	heel:     [2]float64{.215, .26}, thumbBase: .155, webbed: true,
+	palm:     [6][3]float64{{.02, 0, .25}, {.20, .01, .31}, {.45, .005, .37}, {.70, 0, .400}, {.88, .005, .390}, {.98, .02, .32}},
+	heel:     [2]float64{.295, .22}, webbed: true,
 }
 
 // fingers bends them: index and rest go from 0, straight, to 1, folded, and spread from 0 to 1. The thumb is the last.
@@ -121,7 +121,7 @@ type drawnHand struct{ around, draw func() }
 // handInk is what tells the hand of one character from the others.
 type handInk struct {
 	line, skin, crease, nail [3]byte
-	wrist                    float64 // half of its thickness
+	fore                     [2]float64 // of a bare forearm, half of its width near the wrist and nearer; 0 if there is a sleeve
 }
 
 func (p *pen) inkHand(n *actor, colours handInk, see func(vec) (point, float64)) *drawnHand {
@@ -148,13 +148,13 @@ func (p *pen) inkHand(n *actor, colours handInk, see func(vec) (point, float64))
 	at := func(along, side, out float64) point { q, _ := see(h.at(along, side, out)); return q }
 	_, size := see(h.at(.5, 0, 0))
 	size *= h.long
-	_, elbow, wrist := n.joints(&n.held)
+	_, elbow, _ := n.joints(&n.held)
 	facing := n.lens.at.sub(h.at(.5, 0, 0)).unit(vec{}).dot(h.palm) // more than 0 if the palm is seen
 
-	// The palm is one flat shape, from the wrist to the knuckles, and its outline is what surrounds it from any side.
+	// The palm is one flat shape, and its outline is what surrounds it from any side.
 	palm := func(more float64) {
 		var points []point
-		for _, ring := range build.palm {
+		for _, ring := range build.palm[2:] {
 			sides := 10
 			if build.webbed {
 				sides = 18
@@ -172,11 +172,8 @@ func (p *pen) inkHand(n *actor, colours handInk, see func(vec) (point, float64))
 		for i := range 4 {
 			p.round(bones[i].line[0], bones[i].thick[0]+more)
 		}
-		a, _ := see(elbow.to(wrist, .9))
-		p.limb([]point{a, at(0, 0, 0), at(.3, 0, 0)}, func(k int) float64 {
-			return [3]float64{colours.wrist * size / h.long, build.heel[0] * size, build.heel[1] * size}[k] + more
-		})
-		p.limb([]point{at(.16, .14, .03), bones[4].line[1], bones[4].line[2]}, func(k int) float64 { return (build.thumbBase-.029*float64(k))*size + more })
+		p.shape(p.smooth(wristLine(h, build, colours.fore, elbow, see, bones[4].line[2], bones[4].thick[2], more), true))
+		p.limb(bones[4].line[2:4], func(k int) float64 { return bones[4].thick[2+k] + more })
 	}
 	web := func() { // the skin between the thumb and the hand
 		if build.webbed {
@@ -264,4 +261,78 @@ func (p *pen) inkHand(n *actor, colours handInk, see func(vec) (point, float64))
 			p.paint(p.frame, colours.nail)
 		}
 	}}
+}
+
+// wristLine goes around the end of the forearm, the wrist and the beginning of the palm in one curve, with the ball of the
+// thumb, so there is no corner where they meet. thumb is where its first joint is, and r half of its thickness.
+func wristLine(h hand, build *handBuild, fore [2]float64, elbow vec, see func(vec) (point, float64), thumb point, r, more float64) []point {
+	type place struct {
+		at        point
+		wide, out point   // half of its width and of its thickness, on the picture
+		round     float64 // or half of its width from any side
+	}
+	first := [2]float64{.88, .95} // a sleeve covers what is before
+	if fore[0] > 0 {
+		first = [2]float64{.70, .86}
+	}
+	var places [6]place
+	for i, t := range first {
+		q, size := see(elbow.to(h.wrist, t))
+		places[i] = place{at: q, round: size * build.heel[0] * h.long * 1.02}
+		if fore[i] > 0 {
+			places[i].round = size * fore[i]
+		}
+	}
+	for i, k := range [4][4]float64{{0, 0, build.heel[0], build.heel[1]}, {.18, .01, build.palm[1][2], .19}, {.40, .005, build.palm[2][2], .17}, {.70, 0, build.palm[3][2], .15}} {
+		q, _ := see(h.at(k[0], k[1], 0))
+		a, _ := see(h.at(k[0], k[1]+k[2], 0))
+		b, _ := see(h.at(k[0], k[1], k[3]))
+		places[i+2] = place{at: q, wide: point{a[0] - q[0], a[1] - q[1]}, out: point{b[0] - q[0], b[1] - q[1]}}
+	}
+	var sides [2][6]point
+	var way point // across the arm; it never turns around
+	var far [2][6]float64
+	var ways [6]point
+	for i, c := range places {
+		a, b := places[max(0, i-1)].at, places[min(5, i+1)].at
+		dx, dy := b[0]-a[0], b[1]-a[1]
+		if long := math.Hypot(dx, dy); long > 1 {
+			now := point{-dy / long, dx / long}
+			if now[0]*way[0]+now[1]*way[1] < 0 {
+				now = point{-now[0], -now[1]}
+			}
+			way = now
+		}
+		ways[i] = way
+		much := c.round
+		if much == 0 {
+			much = math.Hypot(c.wide[0]*way[0]+c.wide[1]*way[1], c.out[0]*way[0]+c.out[1]*way[1])
+		}
+		far[0][i], far[1][i] = much, much
+	}
+	for s, sign := range [2]float64{1, -1} {
+		ball := sign*((thumb[0]-places[4].at[0])*ways[4][0]+(thumb[1]-places[4].at[1])*ways[4][1]) + r
+		if ball > far[s][4] {
+			far[s][4] = ball
+			far[s][3] = max(far[s][3], far[s][2]+.54*(ball-far[s][2])) // it rises little by little from the wrist
+			far[s][2] += .14 * (ball - far[s][2])
+		}
+		for i, c := range places {
+			much := sign * (far[s][i] + more)
+			sides[s][i] = point{c.at[0] + much*ways[i][0], c.at[1] + much*ways[i][1]}
+		}
+	}
+	line := []point{sides[0][0]}
+	line = append(append(line, sides[0][:]...), sides[0][5]) // the ends are corners
+	slices.Reverse(sides[1][:])
+	line = append(append(append(line, sides[1][0]), sides[1][:]...), sides[1][5])
+	area := 0.0
+	for i, a := range line {
+		b := line[(i+1)%len(line)]
+		area += a[0]*b[1] - a[1]*b[0]
+	}
+	if area < 0 { // the same way around as the rest, or they would take away from each other
+		slices.Reverse(line)
+	}
+	return line
 }

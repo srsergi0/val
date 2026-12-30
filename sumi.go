@@ -32,7 +32,7 @@ var (
 	sumiTongue = ink(0xff8d86)
 )
 
-var sumiHand = handInk{line: sumiInk, skin: sumiSkin, crease: sumiPink, nail: sumiRed, wrist: .080}
+var sumiHand = handInk{line: sumiInk, skin: sumiSkin, crease: sumiPink, nail: sumiRed, fore: [2]float64{.112, .096}}
 
 // sumiFace is what a face changes. Lengths are parts of the size of an eye.
 type sumiFace struct {
@@ -108,7 +108,7 @@ func newSumi() (*sumi, error) {
 	open.index, open.rest = .06, .10 // bent towards the camera they would look like stumps
 	poses["explica"] = open
 	// The phone is as far as her arm reaches, a little above the eyes and looking down.
-	s := &sumi{actor: newActor(poses, actLens{at: vec{.04, 5.19, 2}, tilt: .2}), pen: newPen(screenWide, screenHigh), felt: "neutral", since: -9}
+	s := &sumi{actor: newActor(poses, actLens{at: vec{.04, 5.19, 2}, tilt: .2, zoom: sumiZoom, desk: [3]float64{4.62, 3.05, 5.12}}), pen: newPen(screenWide, screenHigh), felt: "neutral", since: -9}
 	s.build = &handSlim
 	s.upper, s.forearm = .86, .76
 	s.palmLong = .30 // everything of hers is larger than in life but the body
@@ -230,14 +230,19 @@ func (s *sumi) draw() {
 	for ; edge > .1 && s.lens.at[2]+view.at[2]-elbow.to(hold, edge)[2] < .4; edge -= .05 {
 	}
 	wrist := elbow.to(hold, edge)
-	if lying() {
-		elbow, wrist = resting(from)
+	if s.other == nil {
+		s.drawArm(seeRoom, from, elbow, wrist, nil)
 	}
-	s.drawArm(seeRoom, from, elbow, wrist, nil)
 
 	s.drawHead(fillHead, lineHead, bothHead)
-	from, elbow, wrist = s.joints(&s.held)
-	s.drawArm(see, from.add(vec{0, -.14, 0}), elbow, wrist, s.inkHand(&s.actor, sumiHand, see))
+	free := func(a *actor, see func(vec) (point, float64)) {
+		from, elbow, wrist := a.joints(&a.held)
+		s.drawArm(see, from.add(vec{0, -.14, 0}), elbow, wrist, s.inkHand(a, sumiHand, see))
+	}
+	if s.other != nil {
+		free(s.other, func(p vec) (point, float64) { return see(mirrored(p)) })
+	}
+	free(&s.actor, see)
 	s.drawSign(seeHead)
 }
 
@@ -559,9 +564,9 @@ func (s *sumi) drawArm(see func(vec) (point, float64), from, elbow, wrist vec, h
 			start = .40
 		}
 	}
-	upper, wide := []vec{from.to(elbow, start), from.to(elbow, .75), elbow}, []float64{.120, .116, .104}
+	upper, wide := []vec{from.to(elbow, start), from.to(elbow, .75), elbow}, []float64{.126, .124, .116}
 	if hand == nil { // nothing of it is folded: one piece, up to where it leaves the picture
-		upper, wide = append(upper, elbow.to(wrist, .5), wrist), append(wide, .104, .090)
+		upper, wide = append(upper, elbow.to(wrist, .5), wrist), append(wide, .122, .106)
 	}
 	arm := func() {
 		thick(upper, wide, 4)
@@ -578,8 +583,8 @@ func (s *sumi) drawArm(see func(vec) (point, float64), from, elbow, wrist vec, h
 	if hand == nil {
 		return
 	}
-	fore, thin := []vec{elbow, elbow.to(wrist, .3), elbow.to(wrist, .7), wrist}, []float64{.104, .114, .094, sumiHand.wrist}
-	thick([]vec{elbow.to(wrist, .16), fore[1], fore[2], wrist}, []float64{.108, .114, .094, sumiHand.wrist}, 4)
+	fore, thin := []vec{elbow, elbow.to(wrist, .3), elbow.to(wrist, .72)}, []float64{.122, .134, sumiHand.fore[0]}
+	thick([]vec{elbow.to(wrist, .16), fore[1], fore[2]}, []float64{.126, .134, sumiHand.fore[0]}, 4)
 	hand.around()
 	s.paint(s.frame, sumiInk)
 	thick(fore, thin, 0)

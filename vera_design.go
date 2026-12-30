@@ -67,8 +67,6 @@ func veraStanding(wide, high int, middle vec, zoom float64) (*vera, error) {
 	return v, nil
 }
 
-func mirrored(p vec) vec { return vec{-p[0], p[1], p[2]} }
-
 func (v *vera) stand() {
 	far := veraFar
 	far.hand = veraPalm

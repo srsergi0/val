@@ -108,7 +108,7 @@ func (s *scene) mood(now time.Time, age time.Duration, talking bool) (face, body
 	return usual[int(age/usualTime)%len(usual)], ""
 }
 
-// The size of the picture. The characters are as large lying down as standing up: only more of the room is seen.
+// The size of the picture.
 const (
 	standingWide = 360
 	lyingWide    = 1136 // 16:9, and a multiple of the large pixels of some styles

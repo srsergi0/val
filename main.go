@@ -63,7 +63,7 @@ func run(custom *avatarCustom, in io.Reader, out io.Writer) error {
 
 func main() {
 	folder, _ := os.UserConfigDir()
-	path := flag.String("character", filepath.Join(folder, "val", "avatar.json"), "val, cora, noa, sumi, nela, vera or the file of your own; without it, Val")
+	path := flag.String("character", filepath.Join(folder, "val", "avatar.json"), "val, cora, noa, sumi, nela, vera, mora or the file of your own; without it, Val")
 	port := flag.Int("port", 0, "of the creator; 0 takes a free one")
 	horizontal := flag.Bool("horizontal", false, "draw for a webcam, 1136x640, instead of a phone, 360x640")
 	flag.Usage = func() {

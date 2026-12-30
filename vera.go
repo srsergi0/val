@@ -32,9 +32,9 @@ var (
 	veraChain  = ink(0x8a2f2f)
 	veraSkirt  = rgb(0x4b2133)
 
-	veraPalm = handInk{line: veraShade.bytes(), skin: veraSkin.bytes(), crease: veraSkin.bytes(), nail: veraCheek.bytes(), wrist: .058}
-	veraArm  = dressed{cloth: veraWool, fold: veraSeam, hand: veraPalm, thick: [2]float64{.125, .070}, puff: .095}
-	veraFar  = dressed{cloth: veraPeach, fold: veraSeam, thick: [2]float64{.125, .070}, puff: .08}
+	veraPalm = handInk{line: veraShade.bytes(), skin: veraSkin.bytes(), crease: veraSkin.bytes(), nail: veraCheek.bytes()}
+	veraArm  = dressed{cloth: veraWool, fold: veraSeam, hand: veraPalm, thick: [2]float64{.128, .082}, puff: .098}
+	veraFar  = dressed{cloth: veraPeach, fold: veraSeam, thick: [2]float64{.128, .082}, puff: .085}
 )
 
 // Her faces say the same as those of Sumi, without a wall or a sign.
@@ -70,6 +70,7 @@ type vera struct {
 	heldTurn, heldRed float64
 	onto              func(vec) vec // where the last thing painted with line or fill is
 	places            []point
+	lashes            bool
 }
 
 func newVera() (*vera, error) {
@@ -86,9 +87,10 @@ func newVera() (*vera, error) {
 		pose.wrist = wrist
 		poses[name] = pose
 	}
-	v := &vera{actor: newActor(poses, actLens{at: vec{.03, 5.10, 2.4}, tilt: .15}), flat: newFlatIn(roomVera), lips: veraFaces["neutral"].mouth}
-	v.beat, v.palmLong, v.build = 5, .25, &handSlim
+	v := &vera{actor: newActor(poses, actLens{at: vec{.03, 5.10, 2.4}, tilt: .15, zoom: veraZoom, desk: [3]float64{4.66, 2.6, 5.08}}), flat: newFlatIn(roomVera), lips: veraFaces["neutral"].mouth, lashes: true}
+	v.beat, v.palmLong, v.build = 5, .27, &handSlim
 	v.upper, v.forearm = .80, .72 // with the hand, as far from tip to tip as she is tall
+	v.place = v.flat.room
 	v.turnHand()
 	v.held, v.heldHand = v.now, v.actor.hand
 	v.turn.now, v.heldTurn = -1, -1
@@ -279,14 +281,19 @@ func (v *vera) draw() {
 	v.dress(func(body func(vec) vec) {
 		v.holding(v.flat, veraFar, body(vec{-.45, 4.30, .0}), view)
 	})
+	if o := v.other; o != nil {
+		o.arm(v.flat, veraArm, func(p vec) vec { return v.body(mirrored(p)) }, veraReach(o), 0, true)
+	}
 	v.arm(v.flat, veraArm, v.body, v.reach(), 0, true)
 }
 
 func (v *vera) body(p vec) vec { return v.onBody(p, v.held[actShoulders].now) }
 
 // reach is the free arm, from where the sleeve starts.
-func (v *vera) reach() []vec {
-	from, elbow, wrist := v.joints(&v.held)
+func (v *vera) reach() []vec { return veraReach(&v.actor) }
+
+func veraReach(n *actor) []vec {
+	from, elbow, wrist := n.joints(&n.held)
 	return []vec{from.add(vec{.03, -.07, 0}), elbow, wrist}
 }
 
@@ -444,17 +451,24 @@ func (v *vera) eye(f sumiFace, side float64) {
 	}
 	// A dark oval that the lid cuts, with the lashes at its outer corner.
 	size := max(1, .55+.6*open) * math.Sqrt(f.pupil)
-	top := func(x float64) float64 { return min(1.1, 2.9*open-1.0) + (.05+1.6*f.slant)*x }
+	most := 1.1
+	if !v.lashes && f.low < .1 {
+		most = 1.5 // a whole oval
+	}
+	top := func(x float64) float64 { return min(most, 2.9*open-1.0) + (.05+1.6*f.slant)*x }
 	var oval []vec
 	for k := range 28 {
 		sin, cos := math.Sincos(2 * math.Pi * float64(k) / 28)
-		oval = append(oval, at(.82*size*cos, max(-1+2.2*f.low, min(top(cos), size*sin))))
+		oval = append(oval, at(.82*size*cos, max(.1-most+2.2*f.low, min(top(cos), size*sin))))
 	}
 	v.fill(veraInk, oval...)
 	lid := min(.75, top(.6))
 	if top(0) < .8 {
 		v.line(.012, .3, veraInk, at(-1.15, top(-1.1)), at(0, top(0)), at(1.1, top(1.1)))
 		lid = top(1)
+	}
+	if !v.lashes {
+		return
 	}
 	v.line(.011, .6, veraInk, at(.45*size, lid-.05), at(1.15*size, lid-.02), at(1.75*size, lid+.40))
 	v.line(.009, .7, veraInk, at(.70*size, lid-.50), at(1.25*size, lid-.48), at(1.70*size, lid-.25))

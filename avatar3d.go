@@ -81,6 +81,21 @@ var bodyPoses = map[string]bodyPose{
 	"celebra": {arm: armPose{wrist: vec{222, -110, 150}, elbow: vec{.7, 1, -.1}, hand: vec{.2, -1, .1}, palm: vec{-.2, 0, 1}, shape: "open", lift: 14}, bowed: -5, pitch: 5, step: 170},
 }
 
+// bothArms is what the other arm does when there is no phone to hold: never exactly the same. In the rest of the poses it hangs.
+var bothArms = map[string]armPose{
+	"cruzados":   armAcross.moved(vec{44, 40, -54}),
+	"relajada":   armOnHip,
+	"expectante": armClasped.moved(vec{10, 16, -14}),
+	"explica":    armExplains.moved(vec{16, 36, -10}),
+	"ambas":      armExplains.moved(vec{14, 24, 0}),
+	"encoge":     bodyPoses["encoge"].arm.moved(vec{8, 14, 0}),
+	"susto":      bodyPoses["susto"].arm.moved(vec{10, 26, -20}),
+	"celebra":    bodyPoses["celebra"].arm.moved(vec{-8, 22, 0}),
+}
+
+// deskLift is how much higher the hands go before a laptop, which only sees what is over the chest.
+var deskLift = map[string]float64{"cruzados": 60, "escucha": 60, "expectante": 170, "explica": 80, "explica2": 50, "ambas": 90}
+
 // faceSteps is how each feeling leans the body and brings it to the camera or takes it away: curiosity, mischief and anger
 // come nearer; fear and sadness go back.
 var faceSteps = map[string][2]float64{
@@ -235,15 +250,22 @@ func newAvatar3D(a *avatar, l *look) *avatar3D {
 			l.amount *= .4
 		}
 	}
+	middleY, under := 372.0, 0.0
+	if lying() { // as with laptop
+		near := *l
+		near.zoom *= 1.25
+		l, middleY, under = &near, 404, .12
+	}
 	s := &avatar3D{look: l, pose: a.body.to.name, head: turned(0, 0, 0, neckAt)}
 	s.painter = painter{frame: a.frame, brush: a.brush, project: func(v vec) vec {
 		k := distance / max(200, distance-v[2])
-		return vec{202.8 + float64(a.Size[0]-standingWide)/2 + s.pan + .3*s.sway[0] + s.zoom*(v[0]-515)*k, 372 + .3*s.sway[1] + s.zoom*(v[1]-800)*k, k}
+		return vec{202.8 + float64(a.Size[0]-standingWide)/2 + s.pan + .3*s.sway[0] + s.zoom*(v[0]-515)*k, middleY + .3*s.sway[1] + s.zoom*(v[1]-under*v[2]-800)*k, k}
 	}}
 	s.arms = [2]arm{{side: 1, delay: .02}, {side: -1, delay: .08}}
 	s.arms[0].now = bodyPoses[s.pose].arm.numbers()
 	s.arms[0].from = s.arms[0].now
 	s.arms[1].holding = !lying()
+	s.arms[1].near = s.arms[1].holding
 	s.arms[1].now = armPose{elbow: vec{.5, 1, -.3}}.numbers()
 	if lying() {
 		s.arms[1].now = armHanging.numbers()
@@ -356,8 +378,9 @@ func (s *avatar3D) advance(a *avatar, talking bool, level float64) {
 		// It gathers strength the other way first.
 		s.turning[1].move -= 3 * (bodyPoses[name].pitch - s.turning[1].now)
 		s.step.move -= 2.5 * (bodyPoses[name].step - s.step.now)
-		s.arms[0].from = s.arms[0].now
+		s.arms[0].from, s.arms[1].from = s.arms[0].now, s.arms[1].now
 	}
+	s.room.feel(a.face.to.name, s.pose, level)
 	pose, age, pace := bodyPoses[s.pose], a.t-a.body.since, a.body.to.speed
 
 	if a.t > s.gazeUntil { // it looks at you, and now and then elsewhere
@@ -399,11 +422,6 @@ func (s *avatar3D) advance(a *avatar, talking bool, level float64) {
 	s.turning[2].follow(yaw, 1.7*pace, .68)
 	s.turning[3].follow(pose.bowed+s.take.pitch+pitch+.3*nod+.12*a.now["pupils"].v[moveY], 2, .55)
 
-	r := &s.arms[0]
-	if r.now[1] > 40 || a.t < 1 { // it goes in front or behind while the hand is low, where it does not show
-		r.near = pose.arm.near
-	}
-	s.arms[1].now[3] = lift
 	// A hand is never still, and what it moves most is what is far: the room.
 	s.sway = vec{
 		3.2*math.Sin(.83*a.t) + 1.8*math.Sin(2.1*a.t+1) - .35*s.turning[2].now,
@@ -419,41 +437,60 @@ func (s *avatar3D) advance(a *avatar, talking bool, level float64) {
 		s.turning[1].move += 8
 		s.step.move += 80
 	}
-	goal := pose.arm.numbers()
-	if age < a.body.gather+r.delay { // first a little the other way
+	for i := range s.arms {
+		r, to := &s.arms[i], pose.arm
+		if r.holding {
+			r.now[3] = lift
+			continue
+		}
+		if i == 1 {
+			var both bool
+			if to, both = bothArms[s.pose]; !both {
+				to = armHanging
+			}
+		}
+		if lying() {
+			to = to.moved(vec{0, -deskLift[s.pose]})
+		}
+		if r.now[1] > 40 || a.t < 1 { // it goes in front or behind while the hand is low, where it does not show
+			r.near = to.near
+		}
+		goal := to.numbers()
+		if age < a.body.gather+r.delay { // first a little the other way
+			for c := range goal {
+				goal[c] = r.from[c] - .07*(goal[c]-r.from[c])
+			}
+		}
+		if on := min(1, max(0, 2*(age-.5))); s.pose == "saluda" {
+			goal[0] += on * 34 * math.Sin(8.5*a.t)
+			goal[7] += on * .42 * math.Sin(8.5*a.t-.7)
+		} else if s.pose == "celebra" {
+			goal[1] += on * 26 * math.Sin(7*a.t-float64(i))
+			goal[7] += on * .2 * math.Sin(7*a.t-.6)
+		}
+		goal[3] += lift
+		goal[8] -= .35 * tap
+		goal[0] += 4 * math.Sin(1.3*a.t+2*float64(i))
+		goal[1] += 5 * math.Sin(1.7*a.t+.4+float64(i))
+		if push && a.body.to.slot["handR"] == "open" {
+			r.move[1] -= 200
+			r.move[2] += 160
+			r.move[8] += 2
+		}
 		for c := range goal {
-			goal[c] = r.from[c] - .07*(goal[c]-r.from[c])
+			frequency, damping := 1.9, .74 // the wrist
+			switch {
+			case c >= 13:
+				frequency, damping = 3.4, .8 // the fingers
+			case c >= 7:
+				frequency, damping = 2.3, .55 // the hand arrives later, and swings
+			case c >= 3:
+				frequency, damping = 1.8, .85
+			}
+			w := 2 * math.Pi * frequency * pace
+			r.move[c] += (w*w*(goal[c]-r.now[c]) - 2*damping*w*r.move[c]) * avatarStep
+			r.now[c] += r.move[c] * avatarStep
 		}
-	}
-	if on := min(1, max(0, 2*(age-.5))); s.pose == "saluda" {
-		goal[0] += on * 34 * math.Sin(8.5*a.t)
-		goal[7] += on * .42 * math.Sin(8.5*a.t-.7)
-	} else if s.pose == "celebra" {
-		goal[1] += on * 26 * math.Sin(7*a.t)
-		goal[7] += on * .2 * math.Sin(7*a.t-.6)
-	}
-	goal[3] += lift
-	goal[8] -= .35 * tap
-	goal[0] += 4 * math.Sin(1.3*a.t)
-	goal[1] += 5 * math.Sin(1.7*a.t+.4)
-	if push && a.body.to.slot["handR"] == "open" {
-		r.move[1] -= 200
-		r.move[2] += 160
-		r.move[8] += 2
-	}
-	for c := range goal {
-		frequency, damping := 1.9, .74 // the wrist
-		switch {
-		case c >= 13:
-			frequency, damping = 3.4, .8 // the fingers
-		case c >= 7:
-			frequency, damping = 2.3, .55 // the hand arrives later, and swings
-		case c >= 3:
-			frequency, damping = 1.8, .85
-		}
-		w := 2 * math.Pi * frequency * pace
-		r.move[c] += (w*w*(goal[c]-r.now[c]) - 2*damping*w*r.move[c]) * avatarStep
-		r.now[c] += r.move[c] * avatarStep
 	}
 	s.head, _, _ = s.places(a, a.now["head"].v, a.now["body"].v)
 	first, last := math.Inf(1), math.Inf(-1)
@@ -499,10 +536,12 @@ func (s *avatar3D) draw(a *avatar) {
 	onHead, onBody, onHip := s.places(a, poses["head"].v, poses["body"].v)
 	s.head = onHead
 	if lying() {
+		s.room.repaint(a.brush, a.background)
 		copy(a.frame.Pix, a.background.Pix)
 	} else {
 		middle := point{float64(a.Size[0]) / 2, float64(a.Size[1]) / 2}
 		sin, cos := math.Sincos(s.sway[2] * math.Pi / 180)
+		s.room.refresh()
 		s.room.draw(a.brush, a.frame, matrix{cos, sin, -sin, cos, middle[0] + s.sway[0] - cos*middle[0] + sin*middle[1], middle[1] + s.sway[1] - sin*middle[0] - cos*middle[1]}, nil)
 	}
 
@@ -542,9 +581,14 @@ func (s *avatar3D) draw(a *avatar) {
 			s.edged(sleeves[i].upper, onBody, s.clothTint, s.clothLine, -s.arms[i].side, 1)
 		}
 	}
-	if !s.arms[0].near {
-		s.forearm(&s.arms[0], sleeves[0], onBody)
+	forearms := func(near bool) {
+		for i := len(s.arms) - 1; i >= 0; i-- {
+			if s.arms[i].near == near {
+				s.forearm(&s.arms[i], sleeves[i], onBody)
+			}
+		}
 	}
+	forearms(false)
 
 	// The side of the head, the ear, and the front, which carries the face.
 	s.shape(s.skull, onHead, s.skinSide)
@@ -573,10 +617,7 @@ func (s *avatar3D) draw(a *avatar) {
 		s.hat(poses["hat"].v, onHead)
 	}
 
-	s.forearm(&s.arms[1], sleeves[1], onBody)
-	if s.arms[0].near {
-		s.forearm(&s.arms[0], sleeves[0], onBody)
-	}
+	forearms(true)
 
 	for _, p := range a.Parts { // hearts, stars... float beside the head
 		if p.slot == "extra" {

@@ -22,10 +22,10 @@ var (
 	nelaTongue = ink(0xf27a6d)
 	nelaTeeth  = ink(0xfffaf5)
 	nelaWall   = rgb(0xf1f2f4)
-	nelaHand   = handInk{line: ink(0xf0a493), skin: ink(0xfed6ca), crease: ink(0xfec6b5), nail: ink(0xf27a6d), wrist: .078}
+	nelaHand   = handInk{line: ink(0xf0a493), skin: ink(0xfed6ca), crease: ink(0xfec6b5), nail: ink(0xf27a6d)}
 )
 
-var nelaSleeve = dressed{cloth: nelaNavy, fold: nelaFold, hand: nelaHand, thick: [2]float64{.150, .092}}
+var nelaSleeve = dressed{cloth: nelaNavy, fold: nelaFold, hand: nelaHand, thick: [2]float64{.156, .124}, puff: .040}
 
 // nelaFace is what a face changes. Lengths are parts of the size of an eye.
 type nelaFace struct {
@@ -72,10 +72,13 @@ type nela struct {
 // newNela draws her in a style, with a new pose every some steps.
 func newNela(style canvas, beat int) (*nela, error) {
 	n := &nela{actor: newActor(nearPoses(), nearLens), canvas: style}
-	n.beat, n.build, n.palmLong = beat, &handSlim, .26
+	n.beat, n.build, n.palmLong = beat, &handSlim, .285
 	n.upper, n.forearm = .80, .72 // her head is large: with longer arms her hands would leave the picture
 	n.lips = nelaFaces["neutral"].mouth
 	n.turn.now, n.heldTurn = -1, -1
+	if f, ok := style.(*flat); ok {
+		n.place = f.room
+	}
 	return n, nil
 }
 
@@ -206,15 +209,14 @@ var (
 		}
 		return locks
 	}()
-	nelaBody = func() *sheet {
-		rings := [][3]float64{{4.535, .165, .155}, {4.53, .183, .17}, {4.47, .188, .172}, {4.41, .205, .176}, {4.37, .25, .185}, {4.33, .33, .20}, {4.295, .43, .21}, {4.25, .53, .22},
-			{4.19, .595, .23}, {4.10, .62, .24}, {3.98, .605, .25}, {3.85, .585, .25}, {3.5, .56, .27}, {3, .56, .28}, {2, .62, .30}}
-		return newSheet(len(rings), 25, func(row, col int) vec {
-			r := rings[row]
-			sin, cos := math.Sincos(2 * math.Pi * float64(col) / 24)
-			return vec{r[1] * sin, r[0], .02 + r[2]*cos}
-		})
-	}()
+	// Height, half of the width and half of the depth of her sweater, from the neck.
+	nelaRings = [][3]float64{{4.535, .165, .155}, {4.53, .183, .17}, {4.47, .188, .172}, {4.41, .205, .176}, {4.37, .25, .185}, {4.33, .33, .20}, {4.295, .43, .21}, {4.25, .53, .22},
+		{4.19, .595, .23}, {4.10, .62, .24}, {3.98, .605, .25}, {3.85, .585, .25}, {3.5, .56, .27}, {3, .56, .28}, {2, .62, .30}}
+	nelaBody = newSheet(len(nelaRings), 25, func(row, col int) vec {
+		r := nelaRings[row]
+		sin, cos := math.Sincos(2 * math.Pi * float64(col) / 24)
+		return vec{r[1] * sin, r[0], .02 + r[2]*cos}
+	})
 	nelaNeck = newSheet(6, 17, func(row, col int) vec {
 		sin, cos := math.Sincos(2 * math.Pi * float64(col) / 16)
 		return vec{.145 * sin, 5.0 - .11*float64(row), -.02 + .145*cos}
@@ -279,8 +281,14 @@ func (n *nela) draw() {
 	}
 	ear(1 - first)
 
-	from, elbow, wrist := n.joints(&n.held)
-	n.arm(n.canvas, nelaSleeve, body, []vec{from.add(vec{.04, -.29, 0}), elbow, wrist}, 0, true)
+	arm := func(a *actor, at func(vec) vec) {
+		from, elbow, wrist := a.joints(&a.held)
+		a.arm(n.canvas, nelaSleeve, at, []vec{from.add(vec{.04, -.29, 0}), elbow, wrist}, 0, true)
+	}
+	if n.other != nil {
+		arm(n.other, func(p vec) vec { return body(mirrored(p)) })
+	}
+	arm(&n.actor, body)
 	n.end()
 }
 

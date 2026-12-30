@@ -55,7 +55,10 @@ type noa struct {
 	wide                  int // of small
 	texture, small, frame *image.RGBA
 	eyes, mouths          *image.RGBA
-	room                  []int32 // three numbers for each pixel
+	room                  []int32     // three numbers for each pixel
+	plain                 *image.RGBA // the room without its lights
+	falls                 [][]float32 // how much of each light gets to each pixel
+	roomBrush             *brush
 	deep                  []float32
 	light                 []float32
 	uv                    [][2]float32
@@ -69,7 +72,7 @@ type noa struct {
 
 func newNoa() (*noa, error) {
 	noaWide := screenWide / 2
-	n := &noa{wide: noaWide, actor: newActor(actPoses, actLens{at: vec{.06, 4.78, 3.3}}), frame: image.NewRGBA(image.Rect(0, 0, 2*noaWide, 2*noaHigh)), small: image.NewRGBA(image.Rect(0, 0, noaWide, noaHigh))}
+	n := &noa{wide: noaWide, actor: newActor(actPoses, actLens{at: vec{.06, 4.78, 3.3}, zoom: 2 * noaZoom, desk: [3]float64{4.62, 3, 5.12}}), frame: image.NewRGBA(image.Rect(0, 0, 2*noaWide, 2*noaHigh)), small: image.NewRGBA(image.Rect(0, 0, noaWide, noaHigh))}
 	if err := json.Unmarshal(noaModel, &n.noaMesh); err != nil {
 		return nil, err
 	}
@@ -98,6 +101,7 @@ var dither = [16]int32{-4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2}
 func (n *noa) draw() {
 	view := n.view(n.t)
 	n.wear()
+	n.paintRoom()
 	n.drawRoom(view)
 	for i := range n.deep {
 		n.deep[i] = 1e9
@@ -121,15 +125,18 @@ func (n *noa) draw() {
 			}
 			p = p.to(spun(p, actNeck, at(hair), at(hair+1), at(hair+2)), b[1])
 		case b[2] > 0:
-			if lying() {
-				p = spun(p, actShoulder[0], 1.25, 0, 0) // down
+			if n.other != nil {
+				p = vec{0, 0, 100} // behind the camera: that arm is built as the free one
 			} else {
 				p = spun(p, actShoulder[0], -view.at[1]/1.9, view.at[0]/1.9, 0)
 			}
 		}
 		see(p)
 	}
-	n.arm(see)
+	n.arm(&n.actor, see)
+	if n.other != nil {
+		n.arm(n.other, func(p vec) { see(mirrored(p)) })
+	}
 	for _, t := range n.triangles {
 		n.triangle(t[0], t[1], t[2])
 	}
@@ -163,20 +170,20 @@ func (n *noa) wear() {
 	}
 }
 
-// arm builds the free one: shoulder, sleeve, palm and fingers.
-func (n *noa) arm(see func(vec)) {
-	from, elbow, wrist := n.joints(&n.held)
+// arm builds a free one: shoulder, sleeve, palm and fingers.
+func (n *noa) arm(a *actor, see func(vec)) {
+	from, elbow, wrist := a.joints(&a.held)
 	skin := func(u, v float32) [2]float32 { return [2]float32{n.Hand[0] + u, n.Hand[1] + v} }
 	hang := func(p vec, much float64) vec { p[1] -= much; return p }
 	n.tube([]vec{from.to(elbow, -.14), from.to(elbow, .10), from.to(elbow, .4)}, []float64{.115, .128, .115}, 1, 6, see, .80, 1.1,
 		func(u, v float32) [2]float32 { return skin(1+30*u, 5+2*v) })
-	a, b := elbow.to(from, .22), elbow.to(wrist, .22)
-	n.tube([]vec{hang(from.to(elbow, .20), .01), hang(from.to(elbow, .42), .02), hang(a, .02), hang(a.to(b, .5).to(elbow, .45), .02), hang(b, .03), hang(elbow.to(wrist, .62), .03), elbow.to(wrist, .86), elbow.to(wrist, .97), elbow.to(wrist, .99)},
+	above, below := elbow.to(from, .22), elbow.to(wrist, .22)
+	n.tube([]vec{hang(from.to(elbow, .20), .01), hang(from.to(elbow, .42), .02), hang(above, .02), hang(above.to(below, .5).to(elbow, .45), .02), hang(below, .03), hang(elbow.to(wrist, .62), .03), elbow.to(wrist, .86), elbow.to(wrist, .97), elbow.to(wrist, .99)},
 		[]float64{.195, .22, .215, .22, .215, .205, .18, .125, .06}, 1, 7, see, .66, 1.14, func(u, v float32) [2]float32 {
 			return [2]float32{n.Sleeve[0] + .5 + u*(n.Sleeve[2]-1), n.Sleeve[1] + .5 + v*(n.Sleeve[3]-1)}
 		})
 
-	h, fingers := n.freeHand()
+	h, fingers := a.freeHand()
 	fore := wrist.sub(elbow).unit(vec{0, -1, 0})
 	n.flat([]vec{wrist.sub(fore.times(.10)), h.at(-.04, 0, 0), h.at(.16, .02, 0), h.at(.45, 0, 0), h.at(.76, 0, 0), h.at(.94, .05, 0), h.at(1.02, .06, 0)},
 		[]float64{.072, .074, .34 * h.long, .43 * h.long, .43 * h.long, .33 * h.long, .1 * h.long}, .40, h.side, 8, see, .84, 1.1,
@@ -272,18 +279,36 @@ func (n *noa) triangle(i, j, k int) {
 	}
 }
 
-// paintRoom paints the room with its lights, larger than the picture.
+// paintRoom paints the room with its lights, larger than the picture. How far each light gets never changes.
 func (n *noa) paintRoom() {
 	wide, high := n.wide+2*roomEdge, noaHigh+2*roomEdge
-	n.room = make([]int32, 3*wide*high)
-	room, flat := newRoom(roomNoa), image.NewRGBA(image.Rect(0, 0, wide, high))
-	room.draw(newBrush(wide, high), flat, matrix{.5, 0, 0, .5, roomEdge, roomEdge}, nil)
-	for y := range high {
-		for x := range wide {
-			light := room.light(2*float64(x-roomEdge), 2*float64(y-roomEdge))
-			for c := range 3 {
-				n.room[3*(y*wide+x)+c] = int32(min(251, float64(flat.Pix[y*flat.Stride+4*x+c])*light[c])) // the dither adds 3
+	if n.room == nil {
+		n.place, n.plain, n.room = newRoom(roomNoa), image.NewRGBA(image.Rect(0, 0, wide, high)), make([]int32, 3*wide*high)
+		n.roomBrush = newBrush(wide, high)
+		for _, g := range n.place.glows {
+			fall := make([]float32, wide*high)
+			for i := range fall {
+				x, y := 2*float64(i%wide-roomEdge)-g.at[0], 2*float64(i/wide-roomEdge)-g.at[1]
+				fall[i] = float32(math.Exp(-(x*x + y*y) / (g.wide * g.wide)))
 			}
+			n.falls = append(n.falls, fall)
+		}
+	} else if !n.place.refresh() {
+		return
+	}
+	n.place.draw(n.roomBrush, n.plain, matrix{.5, 0, 0, .5, roomEdge, roomEdge}, nil)
+	var glows [3][3]float32
+	for g, glow := range n.place.glows {
+		for c := range 3 {
+			glows[g][c] = float32(glow.c[c])
+		}
+	}
+	dim := [3]float32{float32(n.place.dim[0]), float32(n.place.dim[1]), float32(n.place.dim[2])}
+	a, b, d := n.falls[0], n.falls[1], n.falls[2]
+	for i := range a {
+		for c := range 3 {
+			light := dim[c] + a[i]*glows[0][c] + b[i]*glows[1][c] + d[i]*glows[2][c]
+			n.room[3*i+c] = int32(min(251, float32(n.plain.Pix[4*i+c])*light)) // the dither adds 3
 		}
 	}
 }

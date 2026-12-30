@@ -2,13 +2,14 @@ package main
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"slices"
 )
 
 // actor is the acting, without a drawing: where the head, the body and the free arm are, which lips the voice asks for
-// and how the phone in the other hand moves. A character embeds one and only has to say how it is drawn (noa.go, sumi.go, nela.go, vera.go).
+// and how the phone in the other hand moves. A character embeds one and only has to say how it is drawn (noa.go, sumi.go, nela.go, vera.go, mora.go).
 // Units: a shoulder is .42 from the middle; up is y, she looks at +z, and -x is the left of the picture.
 
 const (
@@ -75,6 +76,46 @@ var actPoses = map[string]actPose{
 		move: func(t float64) (of [3]vec) { of[0][1] = .09 * math.Abs(math.Sin(7*t)); return }},
 }
 
+// bothHands are the poses for two free hands, with how far the second one is from where a mirror would put it: nobody
+// does exactly the same with both. In the rest of them it stays down.
+var bothHands = map[string]vec{
+	"relajada": {.04, -.04, 0}, "explica": {.03, -.10, .05}, "ambas": {.05, -.05, 0}, "encoge": {.02, -.05, 0}, "susto": {.05, -.08, -.05},
+	"celebra": {0, -.08, 0}, "expectante": {.02, -.03, 0}, "cruzados": {0, -.13, -.12},
+}
+
+// deskPoses are the ones that change before a laptop, where only what is over the chest is seen and both hands talk.
+var deskPoses = map[string]actPose{
+	"relajada": {wrist: vec{.40, 3.60, .50}, elbow: vec{.75, -.65, -.3}, along: vec{-.8, -.2, .5}, palm: vec{-.2, -.9, -.2}, index: .12, rest: .2, spread: .1},
+	"cruzados": {wrist: vec{-.06, 4.02, .60}, elbow: vec{.9, -.6, -.1}, along: vec{-1, .10, 0}, palm: vec{0, 0, -1}, index: .2, rest: .25, spread: .1},
+	"expectante": {wrist: vec{.27, 4.12, .66}, elbow: vec{.9, -.8, 0}, along: vec{-.72, .68, .1}, palm: vec{-.7, -.3, -.6}, index: .75, rest: .8,
+		move: func(t float64) (of [3]vec) { of[0][1] = .02 * math.Sin(7*t); return }},
+	"explica": {wrist: vec{.50, 4.16, .56}, elbow: vec{.6, -1, -.1}, along: vec{-.22, .80, .50}, palm: vec{-.95, .1, .25}, index: .10, rest: .24, spread: .45, // around what she tells
+		move: func(t float64) (of [3]vec) {
+			of[0] = vec{.07 * math.Sin(2.9*t), .06 * math.Sin(4.1*t), .04 * math.Sin(2.3*t)}
+			of[1][0] = .14 * math.Sin(2.9*t-.6)
+			return
+		}},
+	"explica2": {wrist: vec{.36, 4.06, .56}, elbow: vec{.76, -.6, -.4}, along: vec{-.95, .4, .1}, palm: vec{0, -.1, -1}, index: .08, rest: .12, spread: .3},
+	"ambas": {wrist: vec{.70, 4.16, .46}, elbow: vec{.4, -1, -.1}, along: vec{.62, .62, .45}, palm: vec{-.35, .62, .70}, index: .05, rest: .16, spread: .7, shoulders: .03, // open
+		move: func(t float64) (of [3]vec) { of[0] = vec{.08 * math.Sin(2.3*t), .06 * math.Sin(3.5*t)}; return }},
+}
+
+func otherPoses(poses map[string]actPose) map[string]actPose {
+	other := map[string]actPose{}
+	for name, pose := range poses {
+		by, both := bothHands[name]
+		if !both {
+			pose = poses["apatica"]
+		}
+		pose.wrist = pose.wrist.add(by)
+		other[name] = pose
+	}
+	return other
+}
+
+// mirrored is the same place on the other side of her.
+func mirrored(p vec) vec { return vec{-p[0], p[1], p[2]} }
+
 // The numbers of the body that move like springs.
 const (
 	actPitch = iota
@@ -111,10 +152,21 @@ type actView struct {
 	yaw, pitch, roll float64
 }
 
-// actLens is where the phone is, and how much it looks down.
+// actLens is where the phone is, how much it looks down, and the pixels of one unit seen from one unit away.
 type actLens struct {
-	at   vec
-	tilt float64
+	at         vec
+	tilt, zoom float64
+	desk       [3]float64 // for a laptop instead of a phone: how high it is, how far, and how high it aims
+	closer     float64    // how much more than that zoom is seen
+}
+
+// laptop is the camera over the screen of a computer on a table, before somebody sitting: lower than the eyes and looking
+// up, with a lens that takes in less than the one of a phone. She is seen from the chest, and her head is almost half of
+// the picture.
+func (l actLens) laptop() actLens {
+	const wide = 750 // 74 degrees from side to side
+	l.at, l.tilt, l.closer = vec{0, l.desk[0], l.desk[1]}, math.Atan2(l.desk[0]-l.desk[2], l.desk[1]), wide/l.zoom
+	return l
 }
 
 type actor struct {
@@ -142,15 +194,27 @@ type actor struct {
 	palmLong        float64
 	upper, forearm  float64    // how long her bones are
 	build           *handBuild // of her hands; nil is the usual one
+	place           *room      // where she is, if it feels what she does
+	other           *actor     // the arm on the left of the picture, if there is no phone to hold: only an arm, seen as in a mirror
 }
 
 func newActor(poses map[string]actPose, lens actLens) actor {
+	lens.closer = 1
+	if lying() {
+		lens, poses = lens.laptop(), maps.Clone(poses)
+		maps.Copy(poses, deskPoses)
+	}
 	n := actor{lens: lens, palmLong: .28, upper: actUpper, forearm: actFor, beat: actHold, poses: poses, seed: math.Floor(rand.Float64() * 1000), face: "neutral", body: "apatica", blink: 2}
 	for i := range n.now {
 		n.now[i].now = n.goal(i)
 	}
 	n.turnHand()
 	n.held, n.heldHand = n.now, n.hand
+	if lying() {
+		o := n
+		o.poses, o.seed = otherPoses(poses), n.seed+31
+		n.other = &o
+	}
 	return n
 }
 
@@ -315,6 +379,9 @@ func (n *actor) advance(face, body string, talking bool, voice mouthSound) error
 		n.now[actBob].move -= .22
 		n.now[actWrist+1].move -= .5
 		n.now[actWrist+2].move += .3
+		if o := n.other; o != nil {
+			o.now[actWrist+1].move -= .3
+		}
 	}
 	speaks := 0.0
 	if talking {
@@ -322,6 +389,35 @@ func (n *actor) advance(face, body string, talking bool, voice mouthSound) error
 	}
 	approach(&n.speaks, speaks, 3)
 
+	n.place.feel(n.face, n.body, speaks*voice.level)
+	n.moves()
+	if o := n.other; o != nil {
+		o.t, o.face, o.lens = n.t, n.face, n.lens
+		o.upper, o.forearm, o.palmLong, o.build = n.upper, n.forearm, n.palmLong, n.build
+		if o.body != n.body && n.t > n.bodySince+.10 { // two hands never start together
+			o.body, o.bodySince = n.body, n.t
+		}
+		o.moves()
+	}
+	n.speak(talking, voice)
+	if n.steps%n.beat == 0 {
+		n.held, n.heldHand = n.now, n.hand
+		if o := n.other; o != nil {
+			o.held, o.heldHand = o.now, o.hand
+		}
+		n.shut = 0
+		switch age := n.t - n.blink; {
+		case age >= 0 && age < .15:
+			n.shut = 2
+		case age >= .15 && age <= .25:
+			n.shut = 1
+		}
+	}
+	return nil
+}
+
+// moves carries everything towards where it goes.
+func (n *actor) moves() {
 	for i := range n.now {
 		frequency, damping := 1.5, .62 // the head and the body
 		switch {
@@ -339,18 +435,6 @@ func (n *actor) advance(face, body string, talking bool, voice mouthSound) error
 		w[2].now, w[2].move = max(w[2].now, .54-.7*max(0, math.Abs(w[0].now)-.30)), max(0, w[2].move)
 	}
 	n.turnHand()
-	n.speak(talking, voice)
-	if n.steps%n.beat == 0 {
-		n.held, n.heldHand = n.now, n.hand
-		n.shut = 0
-		switch age := n.t - n.blink; {
-		case age >= 0 && age < .15:
-			n.shut = 2
-		case age >= .15 && age <= .25:
-			n.shut = 1
-		}
-	}
-	return nil
 }
 
 type errUnknown string
@@ -369,12 +453,15 @@ func (n *actor) pick(talking bool) string {
 		options := []string{"apatica", "relajada", "apatica"}
 		if talking {
 			options = append(options, "explica", "explica2", "relajada")
+			if n.other != nil {
+				options = append(options, "ambas")
+			}
 		}
 		n.chosen = options[rand.IntN(len(options))]
 	} else if mood.restingToo != "" && rand.Float64() < .5 {
 		n.chosen = mood.restingToo
 	}
-	if n.chosen == last && (last == "explica" || last == "explica2") {
+	if n.chosen == last && (last == "explica" || last == "explica2" || last == "ambas") {
 		n.chosen = "apatica"
 	}
 	return n.chosen
@@ -439,12 +526,6 @@ func (n *actor) hold(t float64) (at vec, roll float64) {
 	}.times(near), .028*place(34) + lively*.014*noise(.7*t, n.seed+6)
 }
 
-// resting is the arm that would hold the phone when there is none: it hangs, and its hand is under the picture.
-func resting(from vec) (elbow, wrist vec) {
-	elbow = from.add(vec{-.13, -.80, -.06})
-	return elbow, elbow.add(vec{.10, -.95, .22})
-}
-
 // view also aims at the face, a little late, as a person does.
 func (n *actor) view(t float64) (v actView) {
 	if lying() {
@@ -491,6 +572,7 @@ func (n *actor) project(view actView) func(p vec) (x, y, far float64) {
 		p = p.sub(n.lens.at).sub(view.at)
 		far = -p[1]*down - p[2]*level
 		x, y = p[0]/far+view.yaw, (p[1]*level-p[2]*down)/far+view.pitch
+		x, y, far = x*n.lens.closer, y*n.lens.closer, far/n.lens.closer
 		return x*cos - y*sin, x*sin + y*cos, far
 	}
 }

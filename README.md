@@ -36,6 +36,7 @@ En la siguiente llamada, `request_video` muestra a Val. No hace falta reiniciar 
 | `sumi` | 25 años, seria y de pocas palabras. Dibujada con tinta: la pared y los signos cambian con lo que siente |
 | `nela` | Serena y curiosa: escucha de verdad. Formas planas sin contorno, y unas orejas enormes que también gesticulan |
 | `vera` | 28 años, secretaria ejecutiva: cálida, clara y con todo bajo control. Formas lisas, una nube de pelo y un corte de luz en diagonal |
+| `mora` | 26 años, ilustradora: optimista y rápida, lo explica todo con imágenes. Moño que se mece, gafas rojas redondas y jersey de cuello alto |
 
 Se elige con `-character`, y sin él sale Val:
 
@@ -45,8 +46,9 @@ Se elige con `-character`, y sin él sale Val:
 
 ## Horizontal, para una webcam
 
-Con `-horizontal` dibuja a 1136×640 en lugar de 360×640. El personaje tiene el mismo tamaño y se ve más habitación. Como
-la cámara es la de un computador, nadie la sostiene: el brazo del teléfono descansa y la imagen no tiembla.
+Con `-horizontal` dibuja a 1136×640 en lugar de 360×640, como la cámara de una laptop sobre la mesa: a quien está sentada
+se la ve desde el pecho, un poco desde abajo, y detrás asoma el techo. Como nadie la sostiene, la imagen no tiembla
+y gesticula con las dos manos; en vertical solo tiene una libre.
 
 ```json
 { "command": ["/ruta/a/val", "-character", "vera", "-horizontal"] }
@@ -111,12 +113,16 @@ val run | ffplay -f rawvideo -pixel_format yuv420p -video_size 360x640 -framerat
 - `ink.go`, `sumi.go` y `sumi_sign.go`: un pincel de contorno irregular y colores planos, Sumi y sus signos de cómic.
 - `styles.go` y `pixels.go`: los estilos. Un personaje dice una vez de qué piezas está hecho, de atrás hacia delante, y
   cada estilo las dibuja: `flat`, siluetas de un color; `blocks`, triángulos en una imagen pequeña, con luz y textura
-  (PlayStation) o con una paleta corta (8 bits). Nela y Vera usan `flat`; `blocks` espera
+  (PlayStation) o con una paleta corta (8 bits). Nela, Vera y Mora usan `flat`; `blocks` espera
   a un personaje que lo pida, y mientras tanto lo prueba `nela_test.go`.
 - `nela.go`: Nela. Los volúmenes de `painter.go` con la actuación de `actor.go`: cráneo, mandíbula, orejas y melena.
 - `vera.go`: Vera, también con volúmenes, y con el pelo y la luz como formas planas. `vera_design.go` dibuja su lámina: cuerpo entero con
   los brazos abiertos, huesos y manos. `val -character vera design > vera.png` la guarda.
-- `near.go`: brazos, mangas y posturas de las que se ven de cerca, Nela y Vera.
+- `mora.go`: Mora. Actúa y habla como Vera, con otro dibujo: luz por pasos, el jersey de Nela con su sombra y un moño que se mece.
+- `rooms.go` y `feelings.go`: los cuartos, y cómo reacciona cada uno a lo que ella siente: el tiempo en la ventana de Val,
+  el cactus de Cora, la tele de Noa, el sonido en los cuadros de Nela, el reloj y la ciudad de Vera, las formas y el retrato
+  de Mora. En calma no se mueve nada ni se vuelve a pintar.
+- `near.go`: brazos, mangas y posturas de las que se ven de cerca: Nela, Vera y Mora.
 - `avatar.go` y `avatar_val.json`: poses, muelles y el motor plano de los personajes propios.
 - `mouth.go` y `avatar_lips.json`: una red pequeña, entrenada con voces sintéticas en español, reconoce cada sonido.
 - `avatar_custom.go`, `creator.go` y `creator.html`: el creador de personajes.

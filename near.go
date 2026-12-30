@@ -5,9 +5,9 @@ import (
 	"math"
 )
 
-// What the characters seen from near share (nela.go, vera.go): where their phone and their hands are, and their arms.
+// What the characters seen from near share (nela.go, vera.go, mora.go): where their phone and their hands are, and their arms.
 
-var nearLens = actLens{at: vec{.03, 5.16, 2.45}, tilt: .15}
+var nearLens = actLens{at: vec{.03, 5.16, 2.45}, tilt: .15, zoom: nelaZoom, desk: [3]float64{5.1, 3, 5.12}}
 
 // nearPoses are for a head that fills the picture: the hands stay nearer to the body than those of others.
 func nearPoses() map[string]actPose {
@@ -24,17 +24,21 @@ func nearPoses() map[string]actPose {
 // dressed is how an arm is dressed.
 type dressed struct {
 	cloth, fold tint
+	shade       tint // of the side without light, if it has one
 	hand        handInk
 	thick       [2]float64 // half of its thickness, at the shoulder and at the wrist
 	puff        float64    // how much wider it gets on its way
 }
 
+// wide is half of the thickness at a place, from 0 at the shoulder to 1 at the wrist. A forearm is widest near the elbow.
+func (s dressed) wide(t float64) float64 {
+	return s.thick[0] + (s.thick[1]-s.thick[0])*t + s.puff*math.Pow(math.Sin(math.Pi*math.Pow(t, 1.5)), 1.5)
+}
+
 // holding is the arm of the phone, which ends beside it and so follows each movement of the picture.
 func (n *actor) holding(c canvas, s dressed, from vec, view actView) {
-	if lying() {
-		elbow, wrist := resting(from)
-		n.arm(c, s, func(p vec) vec { return p }, []vec{from, elbow, wrist}, 0, false)
-		return
+	if n.other != nil {
+		return // it is free
 	}
 	hold := n.lens.at.add(view.at).add(vec{-.36, -.34, -.06})
 	middle, long := from.to(hold, .5), hold.sub(from).length()
@@ -45,35 +49,71 @@ func (n *actor) holding(c canvas, s dressed, from vec, view actView) {
 	n.arm(c, s, func(p vec) vec { return p }, []vec{from, elbow, elbow.to(hold, edge)}, 0, false)
 }
 
-// arm bends in a curve from the shoulder to the wrist, with a round elbow. The free one has a hand. first is where it
-// starts, from 0 to 1, for when what is before that place is already drawn.
+// arm goes straight from the shoulder to the elbow, which is round, and from there to the wrist. The free one has a hand.
+// first is where it starts, from 0 to 1, for when what is before that place is already drawn.
 func (n *actor) arm(c canvas, s dressed, at func(vec) vec, bones []vec, first float64, free bool) {
 	from, elbow, wrist := bones[0], bones[1], bones[2]
-	pull := elbow.add(elbow.sub(from.to(wrist, .5)).times(.4)) // the curve does not get to where it is pulled from
-	piece := func(first, last float64, places int) (line []vec, thick []float64) {
-		for i := range places {
-			t := first + (last-first)*float64(i)/float64(places-1)
-			line, thick = append(line, at(from.to(pull, t).to(pull.to(wrist, t), t))), append(thick, s.thick[0]+(s.thick[1]-s.thick[0])*t+s.puff*math.Pow(math.Sin(math.Pi*math.Pow(t, 1.5)), 1.5))
+	const soft = .38 // how much of each half is curved
+	place := func(t float64) vec {
+		switch {
+		case 2*t < 1-soft:
+			return from.to(elbow, 2*t)
+		case 2*t > 1+soft:
+			return elbow.to(wrist, 2*t-1)
 		}
-		return line, thick
+		u := (2*t - 1 + soft) / (2 * soft)
+		return elbow.to(from, soft).to(elbow, u).to(elbow.to(elbow.to(wrist, soft), u), u)
 	}
 	last := 1.0
 	if free {
 		last = .92
 	}
-	sleeve := func(first float64, places int) {
-		line, thick := piece(first, last, places)
-		c.limb(line, thick, s.cloth, s.fold)
-	}
 	forward := wrist.sub(elbow).unit(vec{})[2] // how much the hand comes towards the phone
+	// The cloth from one place to another, as wide as it is or, with light on it, as wide as the light.
+	piece := func(first, last float64, places int, lit bool, cloth, fold tint) {
+		var line []vec
+		var thick []float64
+		for i := range places {
+			t := first + (last-first)*float64(i)/float64(places-1)
+			p, r := at(place(t)), s.wide(t)
+			if lit {
+				much := smooth((t - .08) / .3)                        // at the shoulder it is one with the body
+				much *= 1 - smooth((forward-.3)/.4)*smooth((t-.4)/.3) // a forearm seen from its end has no dark side
+				p, r = p.add(vec{.17 * r * much, .06 * r * much, 0}), r*(1.02-.20*much)
+			}
+			line, thick = append(line, p), append(thick, r)
+		}
+		if free { // the cuff ends in an oval, not in half a ball
+			end, r := line[places-1], thick[places-1]
+			way := end.sub(line[places-2]).unit(vec{})
+			if lit { // up to where the cloth ends
+				end = end.add(way.times(.06 * r))
+			}
+			for k := 1; k <= 6; k++ {
+				sin, cos := math.Sincos(math.Pi / 2 * float64(k) / 6)
+				line, thick = append(line, end.add(way.times(.42*r*sin))), append(thick, r*cos)
+			}
+		}
+		c.limb(line, thick, cloth, fold)
+	}
+	cloth := s.cloth
+	if s.shade != (tint{}) {
+		cloth = s.shade
+	}
 	if free && forward <= .3 {
 		c.hand(n, at, s.hand)
 	}
-	sleeve(first, 21)
+	piece(first, last, 25, false, cloth, s.fold)
+	if cloth != s.cloth {
+		piece(first, last, 25, true, s.cloth, s.cloth)
+	}
 	if free && forward > .3 {
 		c.hand(n, at, s.hand)
 		if forward < .8 { // its wrist comes out of the cuff, unless it is seen from the front
-			sleeve(.78, 8)
+			piece(.80, last, 6, false, cloth, cloth)
+			if cloth != s.cloth { // from before, or its start would be seen
+				piece(.60, last, 14, true, s.cloth, s.cloth)
+			}
 		}
 	}
 }
