@@ -103,7 +103,7 @@ func newSumi() (*sumi, error) {
 	open.index, open.rest = .06, .10 // bent towards the camera they would look like stumps
 	poses["explica"] = open
 	// The phone is as far as her arm reaches, a little above the eyes and looking down.
-	s := &sumi{actor: newActor(poses, actLens{at: vec{.04, 5.19, 2}, tilt: .2}), pen: newPen(360, 640), felt: "neutral", since: -9}
+	s := &sumi{actor: newActor(poses, actLens{at: vec{.04, 5.19, 2}, tilt: .2}), pen: newPen(screenWide, screenHigh), felt: "neutral", since: -9}
 	s.build = &handSlim
 	s.upper, s.forearm = .86, .76
 	s.palmLong = .30 // everything of hers is larger than in life but the body
@@ -163,7 +163,7 @@ func onFace(x, y float64) vec {
 func (s *sumi) tools(project func(vec) (x, y, far float64)) (func(vec) (point, float64), filler, liner, inkling) {
 	see := func(p vec) (point, float64) {
 		x, y, far := project(p)
-		return point{180 + x*sumiZoom, 320 - y*sumiZoom}, sumiZoom / max(.3, far)
+		return point{float64(s.w)/2 + x*sumiZoom, float64(s.h)/2 - y*sumiZoom}, sumiZoom / max(.3, far)
 	}
 	seen := func(at place, line []vec) []point {
 		s.flat = s.flat[:0]
@@ -222,10 +222,13 @@ func (s *sumi) draw() {
 	edge := .95 // where it leaves what the lens can see
 	for ; edge > .1 && s.lens.at[2]+view.at[2]-elbow.to(hold, edge)[2] < .4; edge -= .05 {
 	}
-	s.drawArm(seeRoom, from, elbow, elbow.to(hold, edge), nil)
+	wrist := elbow.to(hold, edge)
+	if lying() {
+		elbow, wrist = resting(from)
+	}
+	s.drawArm(seeRoom, from, elbow, wrist, nil)
 
 	s.drawHead(fillHead, lineHead, bothHead)
-	var wrist vec
 	from, elbow, wrist = s.joints(&s.held)
 	s.drawArm(see, from.add(vec{0, -.14, 0}), elbow, wrist, s.inkHand(&s.actor, sumiHand, see))
 	s.drawSign(seeHead)
@@ -595,7 +598,7 @@ func (s *sumi) drawWall(see, seeHead func(vec) (point, float64)) {
 	}
 	if age < .4 && s.was != s.wall {
 		at, _ := see(vec{0, 5.3, 0})
-		r := 640 * math.Pow(age/.4, 1.4)
+		r := max(640, .75*float64(s.w)) * math.Pow(age/.4, 1.4)
 		var drop [28]point
 		for i := range drop {
 			sin, cos := math.Sincos(2 * math.Pi * float64(i) / float64(len(drop)))

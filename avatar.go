@@ -203,6 +203,9 @@ func newAvatar(data []byte, custom *avatarCustom) (*avatar, error) {
 		}
 		rig.loops = append(rig.loops, loop)
 	}
+	drawn := rig.Size[0]
+	rig.Size[0] = screenWide
+	rig.Camera[1] += float64(screenWide-drawn) / 2
 	screen := image.Rect(0, 0, rig.Size[0], rig.Size[1])
 	a := &avatar{avatarRig: rig, frame: image.NewRGBA(screen), background: image.NewRGBA(screen), brush: newBrush(rig.Size[0], rig.Size[1]),
 		now: map[string]*bonePose{}, speed: map[string]*[5]float64{}, blink: 2, shift: 1, lean: map[string]float64{}}
@@ -248,6 +251,7 @@ func newAvatar(data []byte, custom *avatarCustom) (*avatar, error) {
 			p.curve = p.Shapes[a.slot[p.Morph]]
 		}
 		if p.In == "screen" {
+			p.spread(float64(drawn), float64(screenWide))
 			a.fill(a.background, p, matrix{1, 0, 0, 1, 0, 0})
 		}
 	}
@@ -257,6 +261,31 @@ func newAvatar(data []byte, custom *avatarCustom) (*avatar, error) {
 		a.solid = newAvatar3D(a, custom.look)
 	}
 	return a, nil
+}
+
+// spread moves a piece of the room, drawn for a narrower picture: what goes from side to side is stretched, and the rest
+// stays as it was, near its side or in the middle.
+func (p *avatarPart) spread(from, to float64) {
+	first, last := math.Inf(1), math.Inf(-1)
+	for _, line := range p.lines {
+		for _, at := range line {
+			first, last = min(first, at[0]), max(last, at[0])
+		}
+	}
+	stretch, move := 1.0, 0.0
+	switch middle := (first + last) / 2; {
+	case first <= 0 && last >= from:
+		stretch = to / from
+	case middle > from*2/3:
+		move = to - from
+	case middle > from/3:
+		move = (to - from) / 2
+	}
+	for _, line := range p.lines {
+		for i := range line {
+			line[i][0] = line[i][0]*stretch + move
+		}
+	}
 }
 
 // pose reads one pose on top of the base ones.

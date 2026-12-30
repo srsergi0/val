@@ -43,6 +43,17 @@ Se elige con `-character`, y sin él sale Val:
 { "command": ["/ruta/a/val", "-character", "noa"] }
 ```
 
+## Horizontal, para una webcam
+
+Con `-horizontal` dibuja a 1136×640 en lugar de 360×640. El personaje tiene el mismo tamaño y se ve más habitación. Como
+la cámara es la de un computador, nadie la sostiene: el brazo del teléfono descansa y la imagen no tiembla.
+
+```json
+{ "command": ["/ruta/a/val", "-character", "vera", "-horizontal"] }
+```
+
+Es para programas que leen `size`. Las llamadas de whatsapp-mcp solo admiten la vertical.
+
 ## Tu propio personaje
 
 ```
@@ -65,11 +76,13 @@ Los personajes propios se dibujan todavía con el motor plano; los incluidos tie
 | Campo | Significado |
 | --- | --- |
 | `faces`, `poses` | Nombre y descripción de cada cara y postura que se puede pedir |
+| `size` | Ancho y alto de las imágenes |
 | `voice`, `instructions` | Voz y forma de hablar del personaje, si las tiene |
 
 **`val run`** dibuja hasta que se cierra su entrada.
 
-- **Salida:** imágenes seguidas de 360×640 en `yuv420p`, 24 por segundo, sin cabeceras (345.600 bytes cada una).
+- **Salida:** imágenes seguidas de 360×640 en `yuv420p`, 24 por segundo, sin cabeceras (345.600 bytes cada una). Con
+  `-horizontal`, de 1136×640 (1.090.560 bytes).
 - **Entrada:** una línea JSON por cada cambio, con uno o varios de estos campos:
 
 | Campo | Significado |

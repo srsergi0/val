@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"unicode/utf8"
 )
@@ -117,4 +118,13 @@ func (c *avatarCustom) instructions() string {
 		text += "\n\nYour way of talking: " + c.Manner + ". Keep to it without exaggerating, and always do what the call is for."
 	}
 	return text
+}
+
+// describe is what whoever runs the call needs to know before it starts.
+func describe(custom *avatarCustom, out io.Writer) error {
+	about := map[string]any{"faces": faces, "poses": poses, "size": [2]int{screenWide, screenHigh}}
+	if custom != nil {
+		about["voice"], about["instructions"] = custom.Voice, custom.instructions()
+	}
+	return json.NewEncoder(out).Encode(about)
 }

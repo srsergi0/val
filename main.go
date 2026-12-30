@@ -61,24 +61,19 @@ func run(custom *avatarCustom, in io.Reader, out io.Writer) error {
 	}
 }
 
-// describe is what whoever runs the call needs to know before it starts.
-func describe(custom *avatarCustom, out io.Writer) error {
-	about := map[string]any{"faces": faces, "poses": poses}
-	if custom != nil {
-		about["voice"], about["instructions"] = custom.Voice, custom.instructions()
-	}
-	return json.NewEncoder(out).Encode(about)
-}
-
 func main() {
 	folder, _ := os.UserConfigDir()
 	path := flag.String("character", filepath.Join(folder, "val", "avatar.json"), "val, cora, noa, sumi, nela, vera or the file of your own; without it, Val")
 	port := flag.Int("port", 0, "of the creator; 0 takes a free one")
+	horizontal := flag.Bool("horizontal", false, "draw for a webcam, 1136x640, instead of a phone, 360x640")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: val [-character name or file] describe | run | creator | design\nSee README.md.")
+		fmt.Fprintln(os.Stderr, "usage: val [-character name or file] [-horizontal] describe | run | creator | design\nSee README.md.")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+	if *horizontal {
+		screenWide = lyingWide
+	}
 	if err := start(flag.Arg(0), *path, *port); err != nil {
 		fmt.Fprintln(os.Stderr, "val:", err)
 		os.Exit(1)

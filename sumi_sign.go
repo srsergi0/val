@@ -13,7 +13,7 @@ func (s *sumi) drawSign(see func(vec) (point, float64)) {
 	beat := float64(s.steps/actHold) * actHold * avatarStep     // they move with the drawings of the body
 	near := func(x, y float64) func(dx, dy float64) point {
 		at, size := see(s.onHead(vec{x, y, .1}))
-		at[0], at[1] = max(50, min(310, at[0])), max(66, at[1]) // the whole sign has to fit
+		at[0], at[1] = max(50, min(float64(s.w)-50, at[0])), max(66, at[1]) // the whole sign has to fit
 		return func(dx, dy float64) point { return point{at[0] + dx*size*pop, at[1] - dy*size*pop} }
 	}
 	both := func(colour [3]byte, wide float64, points ...point) {

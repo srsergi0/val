@@ -40,8 +40,8 @@ const (
 var blockSun = vec{-.45, .55, .70}
 
 func newBlocks(scale, corners, sides int, palette []tint) *blocks {
-	b := &blocks{wide: 360 / scale, high: 640 / scale, scale: scale, corners: corners, sides: sides, palette: palette, paper: newPen(paperSize, paperSize)}
-	b.small, b.frame = image.NewRGBA(image.Rect(0, 0, b.wide, b.high)), image.NewRGBA(image.Rect(0, 0, 360, 640))
+	b := &blocks{wide: screenWide / scale, high: screenHigh / scale, scale: scale, corners: corners, sides: sides, palette: palette, paper: newPen(paperSize, paperSize)}
+	b.small, b.frame = image.NewRGBA(image.Rect(0, 0, b.wide, b.high)), image.NewRGBA(image.Rect(0, 0, screenWide, screenHigh))
 	b.deep, b.owner = make([]float32, b.wide*b.high), make([]int, b.wide*b.high)
 	for i := range b.grain { // threads: they change across, and hardly along
 		x, y := float64(i%grainSize), float64(i/grainSize)

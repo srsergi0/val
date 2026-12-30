@@ -31,6 +31,11 @@ type dressed struct {
 
 // holding is the arm of the phone, which ends beside it and so follows each movement of the picture.
 func (n *actor) holding(c canvas, s dressed, from vec, view actView) {
+	if lying() {
+		elbow, wrist := resting(from)
+		n.arm(c, s, func(p vec) vec { return p }, []vec{from, elbow, wrist}, 0, false)
+		return
+	}
 	hold := n.lens.at.add(view.at).add(vec{-.36, -.34, -.06})
 	middle, long := from.to(hold, .5), hold.sub(from).length()
 	elbow := middle.add(vec{-.30, -.94, 0}.times(math.Sqrt(max(.02, 1.2*1.2-long*long/4))))

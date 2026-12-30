@@ -108,11 +108,23 @@ func (s *scene) mood(now time.Time, age time.Duration, talking bool) (face, body
 	return usual[int(age/usualTime)%len(usual)], ""
 }
 
+// The size of the picture. The characters are as large lying down as standing up: only more of the room is seen.
+const (
+	standingWide = 360
+	lyingWide    = 1136 // 16:9, and a multiple of the large pixels of some styles
+	screenHigh   = 640
+)
+
+var screenWide = standingWide // chosen before any character is made
+
+// lying tells if the camera is that of a computer, which nobody holds: it is still, and both arms are free to rest.
+func lying() bool { return screenWide > standingWide }
+
 // character is who appears, whatever engine draws it. The time of advance is avatarStep.
 type character interface {
 	advance(face, body string, talking bool, voice mouthSound) error
 	draw()
-	screen() *image.RGBA // 360x640
+	screen() *image.RGBA // screenWide x screenHigh
 }
 
 // show is one character on screen, moved by the clock.

@@ -43,7 +43,7 @@ type flat struct {
 	see    func(vec) (point, float64)
 }
 
-func newFlat() *flat { return newFlatOf(360, 640) }
+func newFlat() *flat { return newFlatOf(screenWide, screenHigh) }
 
 func newFlatOf(w, h int) *flat {
 	f := &flat{pen: newPen(w, h)}

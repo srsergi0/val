@@ -238,13 +238,16 @@ func newAvatar3D(a *avatar, l *look) *avatar3D {
 	s := &avatar3D{look: l, pose: a.body.to.name, head: turned(0, 0, 0, neckAt)}
 	s.painter = painter{frame: a.frame, brush: a.brush, project: func(v vec) vec {
 		k := distance / max(200, distance-v[2])
-		return vec{202.8 + s.pan + .3*s.sway[0] + s.zoom*(v[0]-515)*k, 372 + .3*s.sway[1] + s.zoom*(v[1]-800)*k, k}
+		return vec{202.8 + float64(a.Size[0]-standingWide)/2 + s.pan + .3*s.sway[0] + s.zoom*(v[0]-515)*k, 372 + .3*s.sway[1] + s.zoom*(v[1]-800)*k, k}
 	}}
 	s.arms = [2]arm{{side: 1, delay: .02}, {side: -1, delay: .08}}
 	s.arms[0].now = bodyPoses[s.pose].arm.numbers()
 	s.arms[0].from = s.arms[0].now
-	s.arms[1].holding = true
+	s.arms[1].holding = !lying()
 	s.arms[1].now = armPose{elbow: vec{.5, 1, -.3}}.numbers()
+	if lying() {
+		s.arms[1].now = armHanging.numbers()
+	}
 	for _, p := range a.Parts {
 		if p.In == "screen" {
 			s.room = append(s.room, p)
@@ -409,6 +412,9 @@ func (s *avatar3D) advance(a *avatar, talking bool, level float64) {
 		2.6*math.Sin(1.07*a.t+2) + 1.3*math.Sin(2.7*a.t) - .4*s.turning[1].now,
 		.7*math.Sin(.61*a.t+4) + .3*math.Sin(1.9*a.t) - .12*a.now["head"].v[turn],
 	}
+	if lying() {
+		s.sway = vec{}
+	}
 	push := a.accent != s.accent // a stressed syllable
 	s.accent = a.accent
 	if push {
@@ -497,7 +503,9 @@ func (s *avatar3D) draw(a *avatar) {
 	copy(a.frame.Pix, a.background.Pix)
 	middle := point{float64(a.Size[0]) / 2, float64(a.Size[1]) / 2}
 	sin, cos := math.Sincos(s.sway[2] * math.Pi / 180)
-	sin, cos = 1.13*sin, 1.13*cos // something is left over at the edges for when it moves
+	if !lying() {
+		sin, cos = 1.13*sin, 1.13*cos // something is left over at the edges for when it moves
+	}
 	room := matrix{cos, sin, -sin, cos, middle[0] + s.sway[0] - cos*middle[0] + sin*middle[1], middle[1] + s.sway[1] - sin*middle[0] - cos*middle[1]}
 	for _, p := range s.room[1:] {
 		a.fill(a.frame, p, room)
@@ -526,8 +534,10 @@ func (s *avatar3D) draw(a *avatar) {
 		s.shape(s.label, onBody, s.goldTint)
 	}
 
-	s.arms[1].wrist = onBody.undo(phoneAt.sub(vec{2600 * (lookVal.zoom - s.zoom)})).sub(vec{middleX, shoulderY, 0})
-	s.arms[1].wrist[0] = -s.arms[1].wrist[0] - shoulder // as if it were the other arm
+	if s.arms[1].holding {
+		s.arms[1].wrist = onBody.undo(phoneAt.sub(vec{2600 * (lookVal.zoom - s.zoom)})).sub(vec{middleX, shoulderY, 0})
+		s.arms[1].wrist[0] = -s.arms[1].wrist[0] - shoulder // as if it were the other arm
+	}
 	var sleeves [2]sleeve
 	for i := range s.arms {
 		sleeves[i] = s.arms[i].sleeve()

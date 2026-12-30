@@ -28,10 +28,10 @@ var noaEyes []byte
 var noaMouths []byte
 
 const (
-	noaWide, noaHigh = 180, 320 // each of its pixels is four of the picture
-	noaZoom          = noaHigh  // pixels of one unit seen from one unit away
-	roomEdge         = 40       // what is painted of the room out of the picture, at each side
-	roomFar          = 7.0      // the wall is behind, so it moves less than her
+	noaHigh  = screenHigh / 2 // each of its pixels is four of the picture
+	noaZoom  = noaHigh        // pixels of one unit seen from one unit away
+	roomEdge = 40             // what is painted of the room out of the picture, at each side
+	roomFar  = 7.0            // the wall is behind, so it moves less than her
 )
 
 type noaMesh struct {
@@ -52,6 +52,7 @@ type noaMesh struct {
 type noa struct {
 	actor
 	noaMesh
+	wide                  int // of small
 	texture, small, frame *image.RGBA
 	eyes, mouths          *image.RGBA
 	room                  []int32 // three numbers for each pixel
@@ -67,7 +68,8 @@ type noa struct {
 }
 
 func newNoa() (*noa, error) {
-	n := &noa{actor: newActor(actPoses, actLens{at: vec{.06, 4.78, 3.3}}), frame: image.NewRGBA(image.Rect(0, 0, 2*noaWide, 2*noaHigh)), small: image.NewRGBA(image.Rect(0, 0, noaWide, noaHigh))}
+	noaWide := screenWide / 2
+	n := &noa{wide: noaWide, actor: newActor(actPoses, actLens{at: vec{.06, 4.78, 3.3}}), frame: image.NewRGBA(image.Rect(0, 0, 2*noaWide, 2*noaHigh)), small: image.NewRGBA(image.Rect(0, 0, noaWide, noaHigh))}
 	if err := json.Unmarshal(noaModel, &n.noaMesh); err != nil {
 		return nil, err
 	}
@@ -105,7 +107,7 @@ func (n *noa) draw() {
 	project := n.project(view)
 	see := func(p vec) {
 		x, y, far := project(n.onBody(p, n.held[actShoulders].now))
-		n.seen = append(n.seen, [3]float32{float32(math.Round(noaWide/2 + x*noaZoom)), float32(math.Round(noaHigh/2 - y*noaZoom)), float32(far)})
+		n.seen = append(n.seen, [3]float32{float32(math.Round(float64(n.wide)/2 + x*noaZoom)), float32(math.Round(noaHigh/2 - y*noaZoom)), float32(far)})
 	}
 	// The arm of the phone goes where the camera is.
 	for i, p := range n.Points {
@@ -119,7 +121,11 @@ func (n *noa) draw() {
 			}
 			p = p.to(spun(p, actNeck, at(hair), at(hair+1), at(hair+2)), b[1])
 		case b[2] > 0:
-			p = spun(p, actShoulder[0], -view.at[1]/1.9, view.at[0]/1.9, 0)
+			if lying() {
+				p = spun(p, actShoulder[0], 1.25, 0, 0) // down
+			} else {
+				p = spun(p, actShoulder[0], -view.at[1]/1.9, view.at[0]/1.9, 0)
+			}
 		}
 		see(p)
 	}
@@ -129,7 +135,7 @@ func (n *noa) draw() {
 	}
 	for y := range noaHigh { // each pixel is four
 		row := n.frame.Pix[2*y*n.frame.Stride:][:n.frame.Stride]
-		for x, from := 0, n.small.Pix[y*n.small.Stride:]; x < noaWide; x++ {
+		for x, from := 0, n.small.Pix[y*n.small.Stride:]; x < n.wide; x++ {
 			copy(row[8*x:8*x+4], from[4*x:4*x+4])
 			copy(row[8*x+4:8*x+8], from[4*x:4*x+4])
 		}
@@ -228,7 +234,7 @@ func (n *noa) triangle(i, j, k int) {
 	if area == 0 || a[2] < .4 || b[2] < .4 || c[2] < .4 {
 		return
 	}
-	left, right := max(0, int(min(a[0], b[0], c[0]))), min(noaWide-1, int(max(a[0], b[0], c[0])))
+	left, right := max(0, int(min(a[0], b[0], c[0]))), min(n.wide-1, int(max(a[0], b[0], c[0])))
 	top, bottom := max(0, int(min(a[1], b[1], c[1]))), min(noaHigh-1, int(max(a[1], b[1], c[1])))
 	// How each number changes with one pixel to the right (x) and down (y), from the first corner.
 	type slope struct{ at, x, y float32 }
@@ -246,7 +252,7 @@ func (n *noa) triangle(i, j, k int) {
 			if wb < almost || wc < almost || wb+wc > 1-almost {
 				continue
 			}
-			to := y*noaWide + x
+			to := y*n.wide + x
 			deep := far.at + far.x*dx + far.y*dy
 			if deep >= n.deep[to] {
 				continue
@@ -268,11 +274,15 @@ func (n *noa) triangle(i, j, k int) {
 
 // paintRoom paints a wall with the light of a window, larger than the picture.
 func (n *noa) paintRoom() {
-	const wide, high = noaWide + 2*roomEdge, noaHigh + 2*roomEdge
+	wide, high := n.wide+2*roomEdge, noaHigh+2*roomEdge
 	n.room = make([]int32, 3*wide*high)
 	for y := range high {
 		for x := range wide {
-			u, v := float64(x-roomEdge)/noaWide, float64(y-roomEdge)/noaHigh
+			u, v := (float64(x-roomEdge)-float64(n.wide-standingWide/2)/2)/(standingWide/2), float64(y-roomEdge)/noaHigh
+			if lying() { // there is room for more windows
+				const every = 1.05
+				u -= every * math.Round((u-.3)/every)
+			}
 			light := .55 + .5*math.Exp(-5*(u-.3)*(u-.3)-4*(v-.32)*(v-.32))
 			colour := vec{92, 84, 78}
 			across := (u - .12*v - .08) / .54
@@ -292,16 +302,16 @@ func (n *noa) paintRoom() {
 }
 
 func (n *noa) drawRoom(view actView) {
-	const wide, high = noaWide + 2*roomEdge, noaHigh + 2*roomEdge
+	wide, high := n.wide+2*roomEdge, noaHigh+2*roomEdge
 	const one = 1 << 16
 	sin, cos := math.Sincos(view.roll)
 	right, down := int(cos*one), int(sin*one)
-	x0 := ((view.at[0]/roomFar-view.yaw)*noaZoom + wide/2 - noaWide/2*cos + noaHigh/2*sin) * one
-	y0 := ((view.pitch-view.at[1]/roomFar)*noaZoom + high/2 - noaWide/2*sin - noaHigh/2*cos) * one
+	x0 := ((view.at[0]/roomFar-view.yaw)*noaZoom + float64(wide)/2 - float64(n.wide)/2*cos + noaHigh/2*sin) * one
+	y0 := ((view.pitch-view.at[1]/roomFar)*noaZoom + float64(high)/2 - float64(n.wide)/2*sin - noaHigh/2*cos) * one
 	for y := range noaHigh {
 		u, v := int(x0)-y*down, int(y0)+y*right
-		row := n.small.Pix[y*n.small.Stride:][:4*noaWide]
-		for x := range noaWide {
+		row := n.small.Pix[y*n.small.Stride:][:4*n.wide]
+		for x := range n.wide {
 			from := n.room[3*(max(0, min(high-1, v>>16))*wide+max(0, min(wide-1, u>>16))):][:3]
 			d := dither[y&3<<2|x&3] // here and not on the wall, or it would be dragged with it
 			row[4*x], row[4*x+1], row[4*x+2], row[4*x+3] = byte(max(0, from[0]+d)&248), byte(max(0, from[1]+d)&248), byte(max(0, from[2]+d)&248), 255

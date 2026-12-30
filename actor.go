@@ -419,6 +419,9 @@ func smooth(x float64) float64 {
 
 // hold is where a hand has the phone: it breathes, trembles, gets tired and, every few seconds, puts it back in its place.
 func (n *actor) hold(t float64) (at vec, roll float64) {
+	if lying() {
+		return vec{}, 0
+	}
 	const every = 5.6
 	turn := math.Floor(t / every)
 	wait := 1 + noise(turn, n.seed+9)
@@ -436,8 +439,17 @@ func (n *actor) hold(t float64) (at vec, roll float64) {
 	}.times(near), .028*place(34) + lively*.014*noise(.7*t, n.seed+6)
 }
 
+// resting is the arm that would hold the phone when there is none: it hangs, and its hand is under the picture.
+func resting(from vec) (elbow, wrist vec) {
+	elbow = from.add(vec{-.13, -.80, -.06})
+	return elbow, elbow.add(vec{.10, -.95, .22})
+}
+
 // view also aims at the face, a little late, as a person does.
 func (n *actor) view(t float64) (v actView) {
+	if lying() {
+		return v
+	}
 	v.at, v.roll = n.hold(t)
 	late, _ := n.hold(t - .28)
 	v.yaw = late[0]/n.lens.at[2]*.75 + .006*noise(1.3*t, n.seed+7) + .0015*noise(6*t, n.seed+8)
