@@ -12,9 +12,10 @@ import (
 // In a browser there is no input or output: the page (web/index.html) calls valTell with each line it would have
 // written to "run", valPick with the name of a character, and valDraw to have the picture of this moment.
 // valAbout gives what "describe" says of a character. To have several faces at once, the last argument of valTell, valPick
-// and valDraw says which one, by any name; without it, it is the first. valPick makes it and valDrop forgets it. With "-horizontal" as an argument it draws for a webcam.
+// and valDraw says which one, by any name; without it, it is the first. valPick makes it and valDrop forgets it.
+// With "-horizontal" as an argument it draws for a webcam. TinyGo gives no arguments: there, set valHorizontal = true before.
 func main() {
-	if slices.Contains(os.Args, "-horizontal") {
+	if slices.Contains(os.Args, "-horizontal") || js.Global().Get("valHorizontal").Truthy() {
 		screenWide = lyingWide
 	}
 	s, err := newShow(nil, time.Now())
