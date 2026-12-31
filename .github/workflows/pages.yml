@@ -22,6 +22,18 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: go vet . && go test .
+      - name: TinyGo and wasm-opt
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO https://github.com/tinygo-org/tinygo/releases/download/v0.45.0/tinygo_0.45.0_amd64.deb
+          curl -sSfLO https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz
+          sha256sum -c <<'END'
+          f34269122b1dc0982f80d6a95483cffeecdb661f49e81b4307729dd7a33e96ce  tinygo_0.45.0_amd64.deb
+          1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  binaryen-version_134.a-x86_64-linux.tar.gz
+          END
+          sudo dpkg -i tinygo_0.45.0_amd64.deb
+          tar xzf binaryen-version_134.a-x86_64-linux.tar.gz
+          echo "$PWD/binaryen-version_134.a/bin" >> "$GITHUB_PATH"
       - run: sh web/build.sh site
       - uses: actions/upload-pages-artifact@v3
         with:

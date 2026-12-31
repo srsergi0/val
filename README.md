@@ -127,6 +127,6 @@ val run | ffplay -f rawvideo -pixel_format yuv420p -video_size 360x640 -framerat
 - `mouth.go` y `avatar_lips.json`: una red pequeña, entrenada con voces sintéticas en español, reconoce cada sonido.
 - `avatar_custom.go`, `creator.go` y `creator.html`: el creador de personajes.
 - `web/` y `main_js.go`: la página de prueba, con el mismo motor compilado a WebAssembly. `sh web/build.sh site` la deja
-  en `site/`; hay que abrirla desde un servidor web.
+  en `site/`; hay que abrirla desde un servidor web. Necesita [TinyGo](https://tinygo.org) y `wasm-opt`, de binaryen.
 
 Licencia MIT.
