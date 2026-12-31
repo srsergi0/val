@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Val, Cora, Noa, Sumi, Nela, Vera y Mora: personajes que hablan con tu voz</title>
+<title>Val, Cora, Noa, Nela, Vera y Mora: personajes que hablan con tu voz</title>
 <meta name="description" content="Pruébalas en tu navegador: personajes animados que mueven los labios con cualquier voz, en tiempo real.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23e65c2a' d='M2 6h12v9H2z'/><path fill='%23fbbc9f' d='M5 8h9v7H5z'/><path fill='%232a9180' d='M2 6a6 5 0 0 1 12 0z'/><path fill='%231d7667' d='M1 5h14v3H1z'/></svg>">
 <style>
@@ -31,7 +31,7 @@ a{color:var(--blue)}
 <div class="call"><canvas id="screen" width="360" height="640" role="img" aria-label="El personaje elegido, en una videollamada"></canvas>
 <button id="pause" aria-pressed="false">Pausar</button></div>
 <div>
-<h1>Val, Cora, Noa, Sumi, Nela, Vera y Mora hablan con la voz que les des</h1>
+<h1>Val, Cora, Noa, Nela, Vera y Mora hablan con la voz que les des</h1>
 <div class="row" id="who"></div>
 <p id="about"></p>
 <p>Son personajes animados para videollamadas. Cada una escucha una voz, reconoce cada sonido y mueve los labios, la cabeza y las manos en tiempo real. Lo que ves se dibuja ahora mismo en tu navegador.</p>
@@ -53,7 +53,7 @@ a{color:var(--blue)}
 const $=id=>document.getElementById(id),RATE=16000,FRAME=960,AHEAD=1700
 const FACES={alegre:'Alegre',sorprendido:'Sorprendida',pensando:'Pensando',guino:'Guiño',picara:'Pícara',emocionado:'Emocionada',confundido:'Confundida',enojada:'Enojada',triste:'Triste',preocupada:'Preocupada',asustada:'Asustada',avergonzada:'Avergonzada',enamorada:'Enamorada',orgullosa:'Orgullosa',aburrido:'Aburrida',atento:'Atenta',dormida:'Dormida',neutral:'Tranquila'}
 const POSES={saluda:'Saludar',explica:'Explicar',explica2:'Señalarse',relajada:'Mano en la cadera',pensativa:'Mano en el mentón',encoge:'Encogerse de hombros',susto:'Asustarse',celebra:'Celebrar',cruzados:'Cruzar el brazo'}
-const WHO={val:['Val','Curiosa y despierta. Gorro de lana y casa acogedora.'],cora:['Cora','Tranquila e irónica. Su pelo es un globo de diálogo.'],noa:['Noa','25 años, pícara y sin prisa. Como salida de la primera PlayStation.'],sumi:['Sumi','25 años, seria y de pocas palabras. Pintada con tinta: la pared cambia con lo que siente.'],nela:['Nela','Serena y curiosa. Te escucha con unas orejas enormes, que también gesticulan.'],vera:['Vera','28 años, secretaria ejecutiva. Cálida, clara y con todo bajo control.'],mora:['Mora','26 años, ilustradora. Optimista y rápida: te lo explica con imágenes.']}
+const WHO={val:['Val','Curiosa y despierta. Gorro de lana y casa acogedora.'],cora:['Cora','Tranquila e irónica. Su pelo es un globo de diálogo.'],noa:['Noa','25 años, pícara y sin prisa. Como salida de la primera PlayStation.'],nela:['Nela','Serena y curiosa. Te escucha con unas orejas enormes, que también gesticulan.'],vera:['Vera','28 años, secretaria ejecutiva. Cálida, clara y con todo bajo control.'],mora:['Mora','26 años, ilustradora. Optimista y rápida: te lo explica con imágenes.']}
 let name='Val',ready=false,audio,stop=()=>{}
 const say=(text,bad)=>{$('say').textContent=text;$('say').classList.toggle('bad',!!bad)}
 

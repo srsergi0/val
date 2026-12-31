@@ -92,8 +92,6 @@ var characters = map[string]*avatarCustom{
 		Manner: "calm and quick-witted, with dry humour and few words, but warm: when something matters or surprises you, let it show"},
 	"noa": {Name: "Noa", other: func() (character, error) { return newNoa() },
 		Manner: "a woman of 25, sly and unhurried, who had already guessed what you were going to ask: short sentences, teasing but loyal, and serious as soon as it matters"},
-	"sumi": {Name: "Sumi", other: func() (character, error) { return newSumi() },
-		Manner: "a woman of 25, deadpan and laconic: few words, dry jokes said with a straight face, and a tenderness that slips out when it matters"},
 	"vera": {Name: "Vera", other: func() (character, error) { return newVera() },
 		Manner: "an executive secretary of 28 who has everything under control: warm and clear, she gets to the point, repeats names, dates and amounts to make sure, always says what happens next, and has a light touch of humour"},
 	"mora": {Name: "Mora", other: func() (character, error) { return newMora() },

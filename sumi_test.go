@@ -44,6 +44,10 @@ func TestSumiExpressions(t *testing.T) {
 	}
 }
 
+// Sumi is hidden: nobody can choose her. To bring her back, this goes in characters, in looks.go.
+var hiddenSumi = &avatarCustom{Name: "Sumi", other: func() (character, error) { return newSumi() },
+	Manner: "a woman of 25, deadpan and laconic: few words, dry jokes said with a straight face, and a tenderness that slips out when it matters"}
+
 // With the recording the mouth opens and closes, and it ends as it was; the wall changes with the mood.
 func TestSumiSpeaks(t *testing.T) {
 	raw, err := os.ReadFile("testdata/mi_mama_me_mima.pcm")
@@ -51,7 +55,7 @@ func TestSumiSpeaks(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	show, err := newShow(characters["sumi"], now)
+	show, err := newShow(hiddenSumi, now)
 	if err != nil {
 		t.Fatal(err)
 	}

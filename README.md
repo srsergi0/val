@@ -33,7 +33,6 @@ En la siguiente llamada, `request_video` muestra a Val. No hace falta reiniciar 
 | `val` | Curiosa y despierta, con gorro de lana |
 | `cora` | Tranquila e irónica. Su pelo es un globo de diálogo |
 | `noa` | 25 años, pícara y sin prisa. Dibujada como un juego de la primera PlayStation |
-| `sumi` | 25 años, seria y de pocas palabras. Dibujada con tinta: la pared y los signos cambian con lo que siente |
 | `nela` | Serena y curiosa: escucha de verdad. Formas planas sin contorno, y unas orejas enormes que también gesticulan |
 | `vera` | 28 años, secretaria ejecutiva: cálida, clara y con todo bajo control. Formas lisas, una nube de pelo y un corte de luz en diagonal |
 | `mora` | 26 años, ilustradora: optimista y rápida, lo explica todo con imágenes. Moño que se mece, gafas rojas redondas y jersey de cuello alto |
@@ -110,7 +109,7 @@ val run | ffplay -f rawvideo -pixel_format yuv420p -video_size 360x640 -framerat
 - `hand.go`: la mano de todas: palma, nudillos en arco, tres huesos por dedo y pulgar. Cada motor solo la dibuja.
 - `noa.go` y `noa/`: el dibujo de Noa, con pocos triángulos y una textura pequeña, dibujado a 180×320 y ampliado.
   `noa/build.py` genera la malla, la textura, los ojos y las bocas (necesita numpy y Pillow).
-- `ink.go`, `sumi.go` y `sumi_sign.go`: un pincel de contorno irregular y colores planos, Sumi y sus signos de cómic.
+- `ink.go`, `sumi.go` y `sumi_sign.go`: un pincel de contorno irregular y colores planos, Sumi y sus signos de cómic. Está oculta: no se puede elegir.
 - `styles.go` y `pixels.go`: los estilos. Un personaje dice una vez de qué piezas está hecho, de atrás hacia delante, y
   cada estilo las dibuja: `flat`, siluetas de un color; `blocks`, triángulos en una imagen pequeña, con luz y textura
   (PlayStation) o con una paleta corta (8 bits). Nela, Vera y Mora usan `flat`; `blocks` espera

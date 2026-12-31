@@ -17,8 +17,6 @@ func TestProportions(t *testing.T) {
 		switch c := s.character.(type) {
 		case *noa:
 			who[name] = &c.actor
-		case *sumi:
-			who[name] = &c.actor
 		case *nela:
 			who[name] = &c.actor
 		case *vera:
@@ -27,7 +25,7 @@ func TestProportions(t *testing.T) {
 			who[name] = &c.actor
 		}
 	}
-	if len(who) != 5 {
+	if len(who) != 4 {
 		t.Fatalf("%d characters measured", len(who))
 	}
 	for name, n := range who {
